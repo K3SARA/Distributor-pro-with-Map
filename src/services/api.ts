@@ -57,7 +57,8 @@ import {
 
 import { Capacitor } from '@capacitor/core';
 
-export const DEFAULT_MOBILE_SERVER_URL = 'http://192.168.201.15:4812';
+/** The live server (Railway). Phones can still switch to another server from the login screen. */
+export const DEFAULT_MOBILE_SERVER_URL = 'https://wasthra.up.railway.app';
 
 export function getCustomServerUrl(): string {
   if (typeof window === 'undefined') return '';

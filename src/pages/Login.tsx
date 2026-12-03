@@ -367,7 +367,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 type="text"
                 value={serverInputUrl}
                 onChange={(e) => setServerInputUrl(e.target.value)}
-                placeholder="http://192.168.201.15:4812"
+                placeholder={DEFAULT_MOBILE_SERVER_URL}
                 className="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white"
               />
             </div>
@@ -378,17 +378,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setServerInputUrl('http://192.168.201.15:4812')}
+                  onClick={() => setServerInputUrl(DEFAULT_MOBILE_SERVER_URL)}
                   className="text-[11px] px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono text-slate-700 cursor-pointer"
                 >
-                  Office PC (192.168.201.15)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setServerInputUrl('http://10.0.2.2:4812')}
-                  className="text-[11px] px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono text-slate-700 cursor-pointer"
-                >
-                  Android Emulator
+                  Live server ({DEFAULT_MOBILE_SERVER_URL.replace(/^https:\/\//, '')})
                 </button>
               </div>
             </div>

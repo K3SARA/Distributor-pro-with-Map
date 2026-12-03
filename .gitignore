@@ -20,3 +20,9 @@ android/local.properties
 Prompt.txt
 prompt*.txt
 auth-secret.key
+
+# Android release signing key: back it up, never commit it
+android/keystore/
+android/keystore.properties
+*.jks
+*.keystore

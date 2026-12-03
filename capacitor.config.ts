@@ -5,8 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Wasthra Ceylon',
   webDir: 'dist',
   server: {
-    androidScheme: 'https',
-    cleartext: true
+    androidScheme: 'https'
   },
   plugins: {
     Network: {}
