@@ -25,23 +25,23 @@ import {
 import { LorryService, RouteService, SettingsService, BackupService, AuthService } from '../services/api';
 import { Lorry, Route, SystemSettings, User } from '../types';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
+import { BRAND } from '../config/brand';
 
 export const Settings: React.FC = () => {
   const { currency, setCurrency } = useCurrency();
   const [lorries, setLorries] = useState<Lorry[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [settings, setSettings] = useState<SystemSettings>({
-    companyName: 'M&S Enterprises',
+    companyName: BRAND.legalName,
     tagline: 'Wholesale Distribution & Fleet Console',
-    phone: '0773669913 / 0707077551',
-    email: 'msenterprises@gmail.com',
-    address: '115/1A1, Udumulla Road, Himbutana, Angoda',
+    phone: BRAND.phone,
+    email: BRAND.email,
+    address: BRAND.address,
     registrationNumber: '',
     invoiceFooterNote: 'Goods once delivered and acknowledged on paper slip cannot be returned without formal warehouse return authorization.',
     defaultCurrency: 'LKR',
     defaultCreditLimit: 50000,
     lowStockThreshold: 10,
-    adminCreditPasscode: '8888',
     maxCreditDays: 30
   });
 
@@ -952,14 +952,17 @@ export const Settings: React.FC = () => {
                   Hard Credit Stop Override PIN
                 </label>
                 <input
-                  type="text"
-                  value={settings.adminCreditPasscode || '8888'}
-                  onChange={(e) => setSettings({ ...settings, adminCreditPasscode: e.target.value })}
-                  placeholder="8888"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={settings.adminCreditPasscode || ''}
+                  onChange={(e) => setSettings({ ...settings, adminCreditPasscode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                  placeholder={settings.adminCreditPasscodeSet ? 'Leave blank to keep current PIN' : 'Set a 4–8 digit PIN'}
                   className="w-full bg-slate-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
                 />
                 <span className="text-[11px] text-slate-400 mt-1 block">
-                  Authorizes credit invoices for shops with overdue bills &gt; 30 days. Default: 8888.
+                  Authorizes credit invoices for shops with overdue bills &gt; 30 days.{' '}
+                  {settings.adminCreditPasscodeSet ? 'A PIN is set; enter a new one only to change it.' : 'No PIN is set yet.'}
                 </span>
               </div>
 

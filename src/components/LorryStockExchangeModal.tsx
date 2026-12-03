@@ -18,6 +18,7 @@ import {
 import { Lorry, Product, LorryStockTransfer } from '../types';
 import { LorryService, LorryTransferService, ProductService } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
+import { BRAND } from '../config/brand';
 
 interface TransferItemRow {
   productId: string;
@@ -298,7 +299,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
           </style>
         </head>
         <body>
-          <h2>M&S Enterprises - Lorry Stock Transfer Slip</h2>
+          <h2>${BRAND.legalName} - Lorry Stock Transfer Slip</h2>
           <p>Slip Number: <strong>${transferNumber}</strong></p>
           <p>Date: ${new Date().toLocaleString('en-GB')}</p>
           <p>Source Lorry: <strong>${fromLorry?.vehicleNumber}</strong> (${fromLorry?.driverName})</p>

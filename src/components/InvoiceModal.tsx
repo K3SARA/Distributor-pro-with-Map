@@ -20,6 +20,7 @@ import {
 } from '../utils/bluetoothPrinter';
 import { BluetoothPrinterModal } from './BluetoothPrinterModal';
 import { Capacitor } from '@capacitor/core';
+import { BRAND } from '../config/brand';
 
 interface InvoiceModalProps {
   order: Order | null;
@@ -259,24 +260,24 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <div className="receipt-80mm max-w-[320px] w-full mx-auto bg-white p-3.5 sm:p-4 shadow-sm border border-slate-200 rounded-xl text-black font-mono text-[11px] leading-tight select-text">
               {/* Receipt Logo & Header */}
               <div className="text-center space-y-1 pb-2">
-                {/* M&S Enterprises Logo */}
+                {/* Wasthra Ceylon emblem */}
                 <div className="flex justify-center mb-1.5">
                   <img
-                    src="/ms-logo.png"
-                    alt="M&S Enterprises"
+                    src={BRAND.emblem}
+                    alt={BRAND.name}
                     className="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto rounded-xl border border-slate-200/60 shadow-2xs print:border-none"
                   />
                 </div>
 
                 <h2 className="text-sm sm:text-base font-black tracking-wider uppercase text-black leading-tight">
-                  {companySettings?.companyName || 'M&S Enterprises'}
+                  {companySettings?.companyName || BRAND.legalName}
                 </h2>
                 
                 <p className="text-[10px] sm:text-[10.5px] text-black font-medium leading-tight">
-                  {companySettings?.address || '115/1A1, Udumulla Road, Himbutana, Angoda'}
+                  {companySettings?.address || BRAND.address}
                 </p>
                 <p className="text-[10px] sm:text-[10.5px] text-black font-bold">
-                  Tel: {companySettings?.phone || '0773669913 / 0707077551'}
+                  Tel: {companySettings?.phone || BRAND.phone}
                 </p>
                 {companySettings?.registrationNumber && (
                   <p className="text-[9px] text-black">Reg/VAT: {companySettings.registrationNumber}</p>
@@ -371,7 +372,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
               {loadingDetails && (
                 <div className="flex items-center justify-center gap-1.5 py-3 text-slate-500 font-sans">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0C3B9B]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0E5530]" />
                   <span>Loading items...</span>
                 </div>
               )}
@@ -560,19 +561,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <div className="text-left sm:text-right space-y-2">
                   <div className="flex items-center gap-3 sm:justify-end">
                     <img
-                      src="/ms-logo.png"
-                      alt="M&S Enterprises"
+                      src={BRAND.emblem}
+                      alt={BRAND.name}
                       className="w-12 h-12 object-contain rounded-xl border border-slate-100 shadow-2xs shrink-0"
                     />
                     <div>
                       <h3 className="font-bold text-sm text-slate-900">
-                        {companySettings?.companyName || 'M&S Enterprises'}
+                        {companySettings?.companyName || BRAND.legalName}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        {companySettings?.address || '115/1A1, Udumulla Road, Himbutana, Angoda'}
+                        {companySettings?.address || BRAND.address}
                       </p>
                       <p className="text-xs text-slate-500 font-mono">
-                        Tel: {companySettings?.phone || '0773669913 / 0707077551'}
+                        Tel: {companySettings?.phone || BRAND.phone}
                       </p>
                     </div>
                   </div>
@@ -642,7 +643,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                       {loadingDetails && (
                         <tr>
                           <td colSpan={5} className="p-4 text-center text-slate-500">
-                            <Loader2 className="w-4 h-4 animate-spin inline-block mr-1.5 text-[#0C3B9B]" />
+                            <Loader2 className="w-4 h-4 animate-spin inline-block mr-1.5 text-[#0E5530]" />
                             Loading bill line items...
                           </td>
                         </tr>

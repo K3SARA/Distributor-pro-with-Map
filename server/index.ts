@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { prisma } from './prisma';
+import { loadSettings, getSettings, saveSettings, SUPPLIER_BRAND, rebrandLegacyCompanyDetails } from './appSettings';
 import {
   requireAuth,
   hashPassword,
@@ -12,9 +13,15 @@ import {
   isHashedPassword,
   verifyPassword,
   issueToken,
+  initAuthSecret,
   isLoginLocked,
   recordLoginFailure,
-  clearLoginFailures
+  clearLoginFailures,
+  isDefaultPassword,
+  validateNewPassword,
+  validateNewPin,
+  setPinSetupCheck,
+  setupStateFor
 } from './auth';
 
 const app = express();
@@ -42,42 +49,31 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// System Settings Helper & Defaults
-const SETTINGS_FILE = path.join(__dirname, '../settings.json');
+// System settings live in the database (see appSettings.ts) and are loaded at startup.
 
-const defaultSettings = {
-  companyName: 'M&S Enterprises',
-  tagline: 'Wholesale Distribution & Fleet Console',
-  phone: '0773669913 / 0707077551',
-  email: 'msenterprises@gmail.com',
-  address: '115/1A1, Udumulla Road, Himbutana, Angoda',
-  registrationNumber: '',
-  invoiceFooterNote: 'Goods received in fresh & satisfactory condition. Thank you for your business!',
-  defaultCurrency: 'LKR',
-  defaultCreditLimit: 50000,
-  lowStockThreshold: 10,
-  adminCreditPasscode: '8888',
-  maxCreditDays: 30
-};
-
-function getSettings() {
-  try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      const data = fs.readFileSync(SETTINGS_FILE, 'utf-8');
-      return { ...defaultSettings, ...JSON.parse(data) };
-    }
-  } catch (err) {
-    console.error('Error reading settings file:', err);
+/**
+ * Older settings stored the PIN in plain text. A strong one is hashed;
+ * the shipped default (8888) or another weak PIN is dropped so an admin must choose a new one.
+ */
+function migrateLegacyPin(settings: Record<string, any>) {
+  if (typeof settings.adminCreditPasscode !== 'string') return settings;
+  const legacy = settings.adminCreditPasscode.trim();
+  delete settings.adminCreditPasscode;
+  if (!settings.adminCreditPasscodeHash && legacy && !validateNewPin(legacy)) {
+    settings.adminCreditPasscodeHash = hashPassword(legacy);
   }
-  return defaultSettings;
+  return settings;
 }
 
-function saveSettings(settings: any) {
-  try {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('Error writing settings file:', err);
-  }
+function isCreditPinSet(): boolean {
+  return Boolean(getSettings().adminCreditPasscodeHash);
+}
+setPinSetupCheck(() => !isCreditPinSet());
+
+/** Settings as sent to clients: never the PIN or its hash, only whether one is set. */
+function publicSettings() {
+  const { adminCreditPasscode: _plain, adminCreditPasscodeHash: _hash, ...rest } = getSettings();
+  return { ...rest, adminCreditPasscodeSet: Boolean(_hash) };
 }
 
 // Helper: Calculate Customer Credit Risk, Average Days to Pay & Aging
@@ -208,7 +204,8 @@ function computeCustomerCreditRisk(
   };
 }
 
-// Passcode verification helper: checks master PIN (default 8888) or any active ADMIN user password
+// Passcode verification helper: checks the master PIN (set by an admin; there is no default)
+// or any active ADMIN user password
 async function verifyAdminCreditPasscode(passcode: string | undefined): Promise<{ authorized: boolean; authorizedBy?: string; name?: string }> {
   if (!passcode || typeof passcode !== 'string') {
     return { authorized: false };
@@ -216,10 +213,8 @@ async function verifyAdminCreditPasscode(passcode: string | undefined): Promise<
   const clean = passcode.trim();
   if (!clean) return { authorized: false };
 
-  const settings = getSettings();
-  const masterPin = String(settings.adminCreditPasscode || '8888').trim();
-
-  if (clean === masterPin) {
+  const pinHash = getSettings().adminCreditPasscodeHash;
+  if (pinHash && verifyPassword(clean, pinHash)) {
     return { authorized: true, authorizedBy: 'MASTER_PIN', name: 'Master PIN Override' };
   }
 
@@ -434,45 +429,103 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       });
     }
 
-    return res.json({
-      token: issueToken(user),
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        role: user.role, // 'ADMIN' | 'REP' | 'SUPPLIER' | 'DISTRIBUTOR'
-        phone: user.phone,
-        lorryId: user.lorryId,
-        supplierId: user.supplierId,
-        distributorId: user.distributorId,
-        distributor: user.distributor ? {
-          id: user.distributor.id,
-          code: user.distributor.code,
-          name: user.distributor.name,
-          phone: user.distributor.phone,
-          city: user.distributor.city
-        } : null,
-        supplier: user.supplier ? {
-          id: user.supplier.id,
-          code: user.supplier.code,
-          name: user.supplier.name,
-          phone: user.supplier.phone,
-          email: user.supplier.email,
-          outstandingBalance: user.supplier.outstandingBalance
-        } : null,
-        lorry: user.lorry ? {
-          id: user.lorry.id,
-          vehicleNumber: user.lorry.vehicleNumber,
-          driverName: user.lorry.driverName,
-          routeId: user.lorry.routeId,
-          routeName: user.lorry.route?.name || 'Assigned Route',
-          routeCode: user.lorry.route?.code || ''
-        } : null
-      }
-    });
+    // A shipped default password (or one equal to the username) must be replaced before anything else.
+    const passwordChangeRequired = isDefaultPassword(cleanPassword, user.username);
+    return res.json(sessionResponse(user, passwordChangeRequired));
   } catch (err: any) {
     console.error('[API Auth] Login error:', err);
     return res.status(500).json({ error: 'Authentication failed' });
+  }
+});
+
+const SESSION_USER_INCLUDE = { lorry: { include: { route: true } }, supplier: true, distributor: true } as const;
+
+/** Token + signed-in user payload returned by login and first-run setup. */
+function sessionResponse(user: any, passwordChangeRequired: boolean) {
+  return {
+    token: issueToken(user, { setupRequired: passwordChangeRequired }),
+    // What the user must still do before using the app: { changePassword, setPin }
+    setup: setupStateFor(user.role, passwordChangeRequired),
+    user: {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role, // 'ADMIN' | 'REP' | 'SUPPLIER' | 'DISTRIBUTOR'
+      phone: user.phone,
+      lorryId: user.lorryId,
+      supplierId: user.supplierId,
+      distributorId: user.distributorId,
+      distributor: user.distributor ? {
+        id: user.distributor.id,
+        code: user.distributor.code,
+        name: user.distributor.name,
+        phone: user.distributor.phone,
+        city: user.distributor.city
+      } : null,
+      supplier: user.supplier ? {
+        id: user.supplier.id,
+        code: user.supplier.code,
+        name: user.supplier.name,
+        phone: user.supplier.phone,
+        email: user.supplier.email,
+        outstandingBalance: user.supplier.outstandingBalance
+      } : null,
+      lorry: user.lorry ? {
+        id: user.lorry.id,
+        vehicleNumber: user.lorry.vehicleNumber,
+        driverName: user.lorry.driverName,
+        routeId: user.lorry.routeId,
+        routeName: user.lorry.route?.name || 'Assigned Route',
+        routeCode: user.lorry.route?.code || ''
+      } : null
+    }
+  };
+}
+
+// First-run setup: replace a default password and, for admins, choose the credit-override PIN.
+// Reachable while every other route answers SETUP_REQUIRED.
+app.post('/api/auth/first-run', async (req: Request, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const setup = authUser.setup || { changePassword: false, setPin: false };
+    const { currentPassword, newPassword, newPin } = req.body || {};
+
+    const user = await prisma.user.findUnique({ where: { id: authUser.id } });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    let passwordToStore: string | null = null;
+    if (setup.changePassword) {
+      const problem = validateNewPassword(newPassword, user.username);
+      if (problem) return res.status(400).json({ error: problem, field: 'newPassword' });
+      if (!verifyPassword(String(currentPassword || ''), user.password)) {
+        return res.status(400).json({ error: 'Your current password is incorrect.', field: 'currentPassword' });
+      }
+      if (verifyPassword(String(newPassword), user.password)) {
+        return res.status(400).json({ error: 'Choose a password different from your current one.', field: 'newPassword' });
+      }
+      passwordToStore = hashPassword(String(newPassword).trim());
+    }
+
+    if (setup.setPin) {
+      const problem = validateNewPin(newPin);
+      if (problem) return res.status(400).json({ error: problem, field: 'newPin' });
+    }
+
+    // Validate everything first, then save, so a rejected PIN does not leave a half-finished setup.
+    if (setup.setPin) {
+      await saveSettings({ ...getSettings(), adminCreditPasscodeHash: hashPassword(String(newPin).trim()) });
+    }
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: passwordToStore ? { password: passwordToStore } : {},
+      include: SESSION_USER_INCLUDE
+    });
+
+    // New token: the password fingerprint changed, and setup is no longer required.
+    return res.json(sessionResponse(updated, false));
+  } catch (err: any) {
+    console.error('[API Auth] First-run setup error:', err);
+    return res.status(500).json({ error: 'Could not complete setup' });
   }
 });
 
@@ -1595,7 +1648,7 @@ app.get('/api/backup/export', async (_req: Request, res: Response) => {
 
     const backupPayload = {
       version: '1.0.0',
-      system: 'M&S Enterprises Management System',
+      system: 'Wasthra Ceylon Distribution System',
       exportedAt: new Date().toISOString(),
       counts: {
         users: users.length,
@@ -1682,8 +1735,14 @@ app.post('/api/backup/import', async (req: Request, res: Response) => {
     } = data;
 
     // 1. Settings
-    if (settings) {
-      saveSettings(settings);
+    if (settings && typeof settings === 'object') {
+      // Keep values the backup does not have (such as the current PIN), and hash a plain-text
+      // PIN from an older backup.
+      const restored: Record<string, any> = { ...getSettings(), ...settings };
+      if (typeof settings.adminCreditPasscode === 'string' && !settings.adminCreditPasscodeHash) {
+        delete restored.adminCreditPasscodeHash;
+      }
+      await saveSettings(migrateLegacyPin(restored));
     }
 
     // 2. Routes (first, before lorries & customers)
@@ -3417,8 +3476,8 @@ app.get('/api/routes/:id/optimized', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Route not found.' });
     }
 
-    // Default depot Himbutana, Angoda M&S Enterprises
-    const DEPOT_COORDS = { lat: 6.9271, lng: 79.9298, name: 'M&S Enterprises Angoda Depot' };
+    // Default depot: Wasthra Ceylon, Hambanthota (approximate town-centre coordinates)
+    const DEPOT_COORDS = { lat: 6.1241, lng: 81.1185, name: 'Wasthra Ceylon Hambanthota Depot' };
 
     let startLat = DEPOT_COORDS.lat;
     let startLng = DEPOT_COORDS.lng;
@@ -11102,24 +11161,33 @@ app.get('/api/hr/summary', async (_req: Request, res: Response) => {
   }
 });
 
-app.get('/api/settings', (req: Request, res: Response) => {
-  const settings = getSettings();
-  if (req.authUser?.role !== 'ADMIN') {
-    // The credit-override master PIN is only visible to admins.
-    const { adminCreditPasscode: _hidden, ...publicSettings } = settings;
-    return res.json(publicSettings);
-  }
-  res.json(settings);
+// The credit-override PIN is never sent to any client; admins only see whether one is set.
+app.get('/api/settings', (_req: Request, res: Response) => {
+  res.json(publicSettings());
 });
 
-app.put('/api/settings', (req: Request, res: Response) => {
+app.put('/api/settings', async (req: Request, res: Response) => {
   try {
-    const current = getSettings();
-    const updated = { ...current, ...req.body };
-    saveSettings(updated);
-    res.json(updated);
+    const {
+      adminCreditPasscode: newPin,
+      adminCreditPasscodeHash: _ignoredHash,
+      adminCreditPasscodeSet: _ignoredFlag,
+      ...changes
+    } = req.body || {};
+    const updated: any = { ...getSettings(), ...changes };
+
+    // A non-empty adminCreditPasscode in the request means "change the PIN"; blank keeps it.
+    if (typeof newPin === 'string' && newPin.trim()) {
+      const problem = validateNewPin(newPin);
+      if (problem) return res.status(400).json({ error: problem, field: 'adminCreditPasscode' });
+      updated.adminCreditPasscodeHash = hashPassword(newPin.trim());
+    }
+
+    await saveSettings(updated);
+    res.json(publicSettings());
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    console.error('[Settings] Save failed:', error);
+    res.status(500).json({ error: 'Could not save settings: ' + error.message });
   }
 });
 
@@ -12074,12 +12142,12 @@ async function seedIfEmpty() {
         firstSupplier = await prisma.supplier.create({
           data: {
             code: 'WAS-001',
-            name: 'Wasthra Ceylon',
-            contactPerson: 'Wasthra Ceylon Head Office',
-            phone: '+94 11 234 5678',
-            email: 'info@wasthraceylon.com',
-            address: 'Colombo, Sri Lanka',
-            city: 'Colombo',
+            name: SUPPLIER_BRAND.legalName,
+            contactPerson: SUPPLIER_BRAND.owner,
+            phone: SUPPLIER_BRAND.phone,
+            email: SUPPLIER_BRAND.email,
+            address: SUPPLIER_BRAND.address,
+            city: SUPPLIER_BRAND.city,
             paymentTerms: 'NET 30',
             outstandingBalance: 0.0
           }
@@ -12090,7 +12158,7 @@ async function seedIfEmpty() {
         data: {
           username: 'supplier',
           password: hashPassword('supplier123'),
-          fullName: 'Principal Supplier Director',
+          fullName: SUPPLIER_BRAND.owner,
           role: 'SUPPLIER',
           supplierId: firstSupplier.id
         }
@@ -12250,7 +12318,7 @@ async function seedIfEmpty() {
             callingName: 'Priyantha',
             nicNumber: '199218507890',
             phone: '+94 78 234 5678',
-            address: '115/1A1, Udumulla Road, Himbutana, Angoda',
+            address: SUPPLIER_BRAND.address,
             designation: 'Central Warehouse Storekeeper',
             department: 'WAREHOUSE',
             employmentType: 'FULL_TIME',
@@ -12260,7 +12328,7 @@ async function seedIfEmpty() {
             allowances: 4000.0,
             commissionRate: 0.0,
             bankName: 'Hatton National Bank',
-            branchName: 'Angoda',
+            branchName: 'Hambanthota',
             accountNumber: '1098765432',
             epfNumber: 'EPF-92185',
             notes: 'Morning lorry dispatch and warehouse inventory keeper'
@@ -12274,8 +12342,47 @@ async function seedIfEmpty() {
   }
 }
 
-app.listen(Number(PORT), HOST, async () => {
-  console.log(`[Express Backend] Distributor Server active on http://${HOST}:${PORT}`);
-  await seedIfEmpty();
-  await syncFleetAndRepsToEmployees();
+/**
+ * Databases created before the rebrand hold placeholder details for the Wasthra Ceylon supplier
+ * (a Colombo phone number and a generic contact). Replace only those placeholders, so details
+ * an admin has edited are never overwritten.
+ */
+async function rebrandSeededSupplier() {
+  const supplier = await prisma.supplier.findFirst({ where: { code: 'WAS-001', phone: '+94 11 234 5678' } });
+  if (supplier) {
+    await prisma.supplier.update({
+      where: { id: supplier.id },
+      data: {
+        name: SUPPLIER_BRAND.legalName,
+        contactPerson: SUPPLIER_BRAND.owner,
+        phone: SUPPLIER_BRAND.phone,
+        email: SUPPLIER_BRAND.email,
+        address: SUPPLIER_BRAND.address,
+        city: SUPPLIER_BRAND.city
+      }
+    });
+    console.log('[System Init] Updated Wasthra Ceylon supplier details.');
+  }
+  await prisma.user.updateMany({
+    where: { role: 'SUPPLIER', fullName: 'Principal Supplier Director' },
+    data: { fullName: SUPPLIER_BRAND.owner }
+  });
+}
+
+// Settings and the login-token secret come from the database, so load them before serving requests.
+async function startServer() {
+  await initAuthSecret();
+  await loadSettings(s => rebrandLegacyCompanyDetails(migrateLegacyPin(s)));
+  await rebrandSeededSupplier();
+
+  app.listen(Number(PORT), HOST, async () => {
+    console.log(`[Express Backend] Distributor Server active on http://${HOST}:${PORT}`);
+    await seedIfEmpty();
+    await syncFleetAndRepsToEmployees();
+  });
+}
+
+startServer().catch(err => {
+  console.error('[Express Backend] Startup failed:', err);
+  process.exit(1);
 });

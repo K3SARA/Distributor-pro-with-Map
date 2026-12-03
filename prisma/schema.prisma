@@ -885,3 +885,13 @@ model StockDispatchItem {
 }
 
 
+
+// --------------------------------------------------------
+// 13. APP SETTINGS (key/value, JSON text)
+// System settings and the login-token signing secret. Kept in the database so they
+// survive redeploys. The server also creates this table on databases that predate it.
+// --------------------------------------------------------
+model AppSetting {
+  key   String @id
+  value String
+}

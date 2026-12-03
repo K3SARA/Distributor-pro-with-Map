@@ -20,9 +20,12 @@ import {
   testServerUrl,
   DEFAULT_MOBILE_SERVER_URL,
   AUTH_STORAGE_KEY,
-  OFFLINE_USER_STORAGE_KEY
+  OFFLINE_USER_STORAGE_KEY,
+  saveAuthSession,
+  toSessionUser
 } from '../services/api';
 import { User } from '../types';
+import { BRAND } from '../config/brand';
 
 interface LoginProps {
   onLoginSuccess: (user: User) => void;
@@ -35,7 +38,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showQuickFill, setShowQuickFill] = useState(false);
 
   // Server Settings Modal State
   const [showServerModal, setShowServerModal] = useState(false);
@@ -90,9 +92,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         password: password.trim()
       });
 
-      const user: User = { ...response.user, token: response.token };
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-      localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(user));
+      const user = toSessionUser(response);
+      saveAuthSession(user);
       onLoginSuccess(user);
     } catch (err: any) {
       console.error('Login failure:', err);
@@ -126,42 +127,34 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     <div
       className="min-h-screen w-screen flex flex-col justify-center items-center relative overflow-hidden select-none bg-cover bg-center bg-no-repeat p-4"
       style={{
-        backgroundImage: `linear-gradient(rgba(7, 27, 72, 0.85), rgba(4, 18, 48, 0.9)), url('/login-bg.jpg')`,
-        backgroundColor: '#0C3B9B'
+        backgroundImage: 'radial-gradient(ellipse at top, #136B3D 0%, #0A4225 45%, #031E10 100%)',
+        backgroundColor: '#0A4225'
       }}
     >
       {/* Top Left Brand Badge */}
       <div className="absolute top-6 left-6 sm:top-8 sm:left-10 z-20 flex items-center gap-3 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15">
         <img
-          src="/ms-logo.png"
-          alt="M&S Enterprises"
+          src={BRAND.emblem}
+          alt={BRAND.name}
           className="h-8 sm:h-9 w-auto object-contain rounded-lg drop-shadow-xs select-none"
         />
         <div className="hidden sm:block">
-          <span className="text-white font-bold text-xs tracking-tight block">M&S Enterprises</span>
-          <span className="text-amber-300 text-[10px] font-medium block">Himbutana, Angoda</span>
+          <span className="text-white font-bold text-xs tracking-tight block">{BRAND.name}</span>
+          <span className="text-amber-300 text-[10px] font-medium block">Hambanthota, Sri Lanka</span>
         </div>
       </div>
 
       {/* Hyper-Minimal Container (Blue & Gold Accents) */}
       <div className="w-full max-w-[390px] sm:max-w-[420px] bg-white rounded-2xl shadow-2xl p-7 sm:p-10 relative z-10 border-t-4 border-[#C59B27]">
-        {/* M&S Enterprises Circular Emblem */}
-        <div className="flex justify-center mb-3">
-          <div className="p-2 rounded-2xl bg-white shadow-md border border-amber-200/60">
-            <img
-              src="/ms-logo.png"
-              alt="M&S Enterprises"
-              className="w-20 h-20 sm:w-24 sm:h-24 object-contain select-none transition-transform hover:scale-105 duration-300"
-            />
-          </div>
+        {/* Wasthra Ceylon logo (lions, emblem, wordmark and tagline) */}
+        <div className="mb-5 -mx-1 rounded-xl overflow-hidden shadow-md border border-[#C59B27]/50 bg-[#0A4225]">
+          <img
+            src={BRAND.logoFull}
+            alt={`${BRAND.name}: ${BRAND.tagline}`}
+            className="w-full h-auto block select-none"
+          />
         </div>
-
-        <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-slate-900 text-center mb-1">
-          M&amp;S Enterprises
-        </h1>
-        <p className="text-[11.5px] text-amber-700 font-semibold text-center mb-5 tracking-wide">
-          Wholesale Distribution &bull; Himbutana, Angoda
-        </p>
+        <h1 className="sr-only">{BRAND.name}</h1>
 
         {/* Portal Quick Selector Tabs */}
         <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-[11px] font-semibold text-slate-600">
@@ -169,7 +162,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             type="button"
             onClick={() => {
               setUsername('supplier');
-              setPassword('supplier123');
+              setPassword('');
             }}
             className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
               username === 'supplier' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
@@ -181,7 +174,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             type="button"
             onClick={() => {
               setUsername('distributor1');
-              setPassword('dist123');
+              setPassword('');
             }}
             className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
               username === 'distributor1' ? 'bg-white text-purple-900 shadow-2xs font-bold' : 'hover:text-slate-900'
@@ -193,7 +186,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             type="button"
             onClick={() => {
               setUsername('admin');
-              setPassword('admin123');
+              setPassword('');
             }}
             className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
               username === 'admin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
@@ -205,7 +198,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             type="button"
             onClick={() => {
               setUsername('navin');
-              setPassword('navin123');
+              setPassword('');
             }}
             className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
               username === 'navin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
@@ -275,13 +268,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               />
               <span>Remember Me</span>
             </label>
-            <button
-              type="button"
-              onClick={() => setShowQuickFill(!showQuickFill)}
-              className="hover:text-slate-700 transition cursor-pointer italic"
-            >
-              Quick Demo Fill
-            </button>
           </div>
 
           {/* Log in Button */}
@@ -289,9 +275,9 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#0C3B9B] hover:bg-[#082C78] text-white font-bold text-xs tracking-wide py-2.5 px-8 rounded-xl transition disabled:opacity-50 cursor-pointer shadow-md shadow-[#0C3B9B]/25 border border-[#C59B27]/40 hover:border-[#C59B27] active:scale-[0.98]"
+              className="w-full bg-[#0E5530] hover:bg-[#0A4225] text-white font-bold text-xs tracking-wide py-2.5 px-8 rounded-xl transition disabled:opacity-50 cursor-pointer shadow-md shadow-[#0E5530]/25 border border-[#C59B27]/40 hover:border-[#C59B27] active:scale-[0.98]"
             >
-              {loading ? 'Authenticating...' : 'Log in to M&S Console'}
+              {loading ? 'Authenticating...' : `Log in to ${BRAND.name}`}
             </button>
           </div>
 
@@ -339,61 +325,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           {/* Subtext */}
           <div className="text-center pt-1">
             <span className="text-[11px] text-slate-400 hover:text-slate-600 transition cursor-default">
-              M&amp;S Enterprises Management Console
+              {BRAND.name} Distribution Console
             </span>
           </div>
 
-          {/* Quick Demo Credentials Drawer */}
-          {showQuickFill && (
-            <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5 justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setUsername('supplier');
-                  setPassword('supplier123');
-                }}
-                className="px-2.5 py-1 text-[11px] rounded bg-blue-50 hover:bg-blue-100 text-[#0C3B9B] font-bold transition cursor-pointer"
-              >
-                Supplier (supplier / supplier123)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUsername('distributor1');
-                  setPassword('dist123');
-                }}
-                className="px-2.5 py-1 text-[11px] rounded bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold transition cursor-pointer"
-              >
-                Distributor (distributor1 / dist123)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUsername('admin');
-                  setPassword('admin123');
-                }}
-                className="px-2.5 py-1 text-[11px] rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold transition cursor-pointer"
-              >
-                Admin (admin / admin123)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUsername('navin');
-                  setPassword('navin123');
-                }}
-                className="px-2.5 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition cursor-pointer"
-              >
-                Rep (navin / navin123)
-              </button>
-            </div>
-          )}
         </form>
       </div>
 
       {/* Business Details in bottom bar */}
       <div className="absolute bottom-4 text-center text-[11px] text-slate-300 font-mono z-10 px-4">
-        M&amp;S Enterprises &bull; 115/1A1, Udumulla Road, Himbutana, Angoda &bull; Tel: 0773669913 / 0707077551
+        {BRAND.legalName} &bull; {BRAND.address} &bull; Tel: {BRAND.phone}
       </div>
 
       {/* Server Settings Modal */}

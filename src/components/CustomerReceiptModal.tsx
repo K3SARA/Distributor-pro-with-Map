@@ -10,6 +10,7 @@ import {
 } from '../utils/bluetoothPrinter';
 import { BluetoothPrinterModal } from './BluetoothPrinterModal';
 import { Capacitor } from '@capacitor/core';
+import { BRAND } from '../config/brand';
 
 interface CustomerReceiptModalProps {
   payment: CustomerPayment | null;
@@ -111,16 +112,16 @@ export const CustomerReceiptModal: React.FC<CustomerReceiptModalProps> = ({
           <div className="text-center pb-4 border-b border-dashed border-slate-200">
             <div className="flex justify-center mb-1.5">
               <img
-                src="/ms-logo.png"
-                alt="M&S Enterprises"
+                src={BRAND.emblem}
+                alt={BRAND.name}
                 className="w-16 h-16 object-contain rounded-xl border border-slate-100 shadow-2xs"
               />
             </div>
             <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
-              M&S Enterprises
+              {BRAND.legalName}
             </h2>
             <p className="text-[11px] text-slate-500 font-medium">
-              115/1A1, Udumulla Road, Himbutana, Angoda • Tel: 0773669913 / 0707077551
+              {BRAND.address} • Tel: {BRAND.phone}
             </p>
             <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 text-emerald-700 font-mono font-bold text-xs rounded-full border border-emerald-200/60">
               Receipt: {payment.receiptNumber}

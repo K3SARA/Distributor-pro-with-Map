@@ -1,4 +1,4 @@
-package com.msenterprises.distributor;
+package com.wasthraceylon.distributor;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

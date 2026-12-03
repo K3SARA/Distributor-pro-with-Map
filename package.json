@@ -64,8 +64,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.msenterprises.distributor",
-    "productName": "M&S Enterprises",
+    "appId": "com.wasthraceylon.distributor",
+    "productName": "Wasthra Ceylon",
     "directories": {
       "output": "release"
     },
@@ -100,7 +100,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "M&S Enterprises"
+      "shortcutName": "Wasthra Ceylon"
     }
   }
 }

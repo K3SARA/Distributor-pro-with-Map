@@ -440,8 +440,19 @@ export interface SystemSettings {
   defaultCurrency: string;
   defaultCreditLimit: number;
   lowStockThreshold: number;
+  /** Write-only: send a new PIN to change it. The server never returns the PIN. */
   adminCreditPasscode?: string;
+  /** Whether an admin credit-override PIN has been set. */
+  adminCreditPasscodeSet?: boolean;
   maxCreditDays?: number;
+}
+
+/** First-run steps the signed-in user must finish before using the app. */
+export interface SetupState {
+  /** Must replace a default password. */
+  changePassword: boolean;
+  /** Must choose the admin credit-override PIN (admins only). */
+  setPin: boolean;
 }
 
 export type ExpenseCategory =
@@ -728,6 +739,8 @@ export interface User {
   password?: string;
   /** Login token, present only on the signed-in user saved in localStorage. */
   token?: string;
+  /** First-run steps still pending for the signed-in user (from login). */
+  setup?: SetupState;
   fullName: string;
   role: 'ADMIN' | 'REP' | 'SUPPLIER' | 'DISTRIBUTOR';
   phone?: string | null;

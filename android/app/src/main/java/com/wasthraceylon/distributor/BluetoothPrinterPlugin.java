@@ -1,4 +1,4 @@
-package com.msenterprises.distributor;
+package com.wasthraceylon.distributor;
 
 import android.Manifest;
 import android.bluetooth.BluetoothAdapter;
@@ -359,8 +359,8 @@ public class BluetoothPrinterPlugin extends Plugin {
             try {
                 PrintManager printManager = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
                 if (printManager != null && getBridge() != null && getBridge().getWebView() != null) {
-                    PrintDocumentAdapter printAdapter = getBridge().getWebView().createPrintDocumentAdapter("M&S Receipt");
-                    printManager.print("M&S Receipt", printAdapter, new PrintAttributes.Builder().build());
+                    PrintDocumentAdapter printAdapter = getBridge().getWebView().createPrintDocumentAdapter("Wasthra Ceylon Receipt");
+                    printManager.print("Wasthra Ceylon Receipt", printAdapter, new PrintAttributes.Builder().build());
                     JSObject res = new JSObject();
                     res.put("success", true);
                     call.resolve(res);

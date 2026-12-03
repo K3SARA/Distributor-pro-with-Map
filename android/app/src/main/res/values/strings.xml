@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">M&amp;S Enterprises</string>
-    <string name="title_activity_main">M&amp;S Enterprises</string>
-    <string name="package_name">com.msenterprises.distributor</string>
-    <string name="custom_url_scheme">com.msenterprises.distributor</string>
+    <string name="app_name">Wasthra Ceylon</string>
+    <string name="title_activity_main">Wasthra Ceylon</string>
+    <string name="package_name">com.wasthraceylon.distributor</string>
+    <string name="custom_url_scheme">com.wasthraceylon.distributor</string>
 </resources>

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
 import { User } from '../types';
+import { BRAND } from '../config/brand';
 
 interface SidebarProps {
   currentTab: string;
@@ -126,16 +127,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* App Title & Header */}
         <div className="p-5 pb-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-white p-1 border-2 border-[#C59B27]/40 shadow-sm shadow-[#0C3B9B]/15 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl overflow-hidden border-2 border-[#C59B27]/50 shadow-sm shadow-[#0E5530]/20 flex items-center justify-center shrink-0 bg-[#0A4225]">
               <img
-                src="/ms-logo.png"
-                alt="M&S Enterprises"
-                className="w-full h-full object-contain"
+                src={BRAND.emblem}
+                alt={BRAND.name}
+                className="w-full h-full object-cover"
               />
             </div>
             <div>
               <h1 className="font-extrabold text-slate-900 text-[15px] tracking-tight leading-snug">
-                M&amp;S Enterprises
+                {BRAND.name}
               </h1>
               <span className="text-[11px] font-semibold text-amber-700/90 block -mt-0.5">
                 Distributor Console
@@ -203,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       key={item.id}
                       onClick={() => handleItemClick(item.id)}
                       className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all duration-150 text-left group ${isActive
-                          ? 'bg-gradient-to-r from-[#0C3B9B] to-[#0A3386] text-white shadow-sm shadow-[#0C3B9B]/25 font-semibold border-l-[3.5px] border-[#C59B27]'
+                          ? 'bg-gradient-to-r from-[#0E5530] to-[#0A4225] text-white shadow-sm shadow-[#0E5530]/25 font-semibold border-l-[3.5px] border-[#C59B27]'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
                         }`}
                     >
@@ -239,16 +240,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="bg-slate-50 border border-slate-200/80 p-3 rounded-2xl space-y-2 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
             <span className="flex items-center gap-1.5 text-[11px]">
-              <Coins className="w-3.5 h-3.5 text-[#0C3B9B]" /> Currency
+              <Coins className="w-3.5 h-3.5 text-[#0E5530]" /> Currency
             </span>
-            <span className="text-[11px] font-bold text-[#0C3B9B] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+            <span className="text-[11px] font-bold text-[#0E5530] bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
               {CURRENCIES[currency].symbol}
             </span>
           </div>
           <select
             value={currency}
             onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0C3B9B]/20 focus:border-[#0C3B9B] shadow-2xs cursor-pointer transition-colors"
+            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0E5530]/20 focus:border-[#0E5530] shadow-2xs cursor-pointer transition-colors"
           >
             <option value="LKR">LKR (Rs. - Sri Lanka)</option>
             <option value="USD">USD ($ - US Dollar)</option>

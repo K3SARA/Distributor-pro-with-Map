@@ -8,6 +8,7 @@
 
 import { Order, SystemSettings, CustomerPayment } from '../types';
 import { registerPlugin, Capacitor } from '@capacitor/core';
+import { BRAND } from '../config/brand';
 
 export interface BluetoothDeviceInfo {
   name: string;
@@ -163,12 +164,12 @@ export function build80mmEscPosReceipt(order: Order, settings?: SystemSettings |
   addBytes(COMMANDS.ALIGN_CENTER);
   addBytes(COMMANDS.DOUBLE_SIZE);
   addBytes(COMMANDS.BOLD_ON);
-  addLine(settings?.companyName || 'M&S Enterprises');
+  addLine(settings?.companyName || BRAND.legalName);
   addBytes(COMMANDS.NORMAL_SIZE);
   addBytes(COMMANDS.BOLD_OFF);
 
-  addLine(settings?.address || '115/1A1, Udumulla Road, Himbutana, Angoda');
-  addLine(`Tel: ${settings?.phone || '0773669913 / 0707077551'}`);
+  addLine(settings?.address || BRAND.address);
+  addLine(`Tel: ${settings?.phone || BRAND.phone}`);
   if (settings?.registrationNumber) {
     addLine(`Reg/VAT: ${settings.registrationNumber}`);
   }
@@ -416,12 +417,12 @@ export function build80mmEscPosBillsSummary(
   addBytes(COMMANDS.ALIGN_CENTER);
   addBytes(COMMANDS.DOUBLE_SIZE);
   addBytes(COMMANDS.BOLD_ON);
-  addLine(settings?.companyName || 'M&S Enterprises');
+  addLine(settings?.companyName || BRAND.legalName);
   addBytes(COMMANDS.NORMAL_SIZE);
   addBytes(COMMANDS.BOLD_OFF);
 
-  addLine(settings?.address || '115/1A1, Udumulla Road, Himbutana, Angoda');
-  addLine(`Tel: ${settings?.phone || '0773669913 / 0707077551'}`);
+  addLine(settings?.address || BRAND.address);
+  addLine(`Tel: ${settings?.phone || BRAND.phone}`);
   if (settings?.registrationNumber) {
     addLine(`Reg/VAT: ${settings.registrationNumber}`);
   }
@@ -580,11 +581,11 @@ export function build80mmEscPosPaymentReceipt(
   addBytes(COMMANDS.ALIGN_CENTER);
   addBytes(COMMANDS.DOUBLE_SIZE);
   addBytes(COMMANDS.BOLD_ON);
-  addLine(settings?.companyName || 'M&S Enterprises');
+  addLine(settings?.companyName || BRAND.legalName);
   addBytes(COMMANDS.NORMAL_SIZE);
   addBytes(COMMANDS.BOLD_OFF);
-  addLine(settings?.address || '115/1A1, Udumulla Road, Himbutana, Angoda');
-  addLine(`Tel: ${settings?.phone || '0773669913 / 0707077551'}`);
+  addLine(settings?.address || BRAND.address);
+  addLine(`Tel: ${settings?.phone || BRAND.phone}`);
   addLine(dividerLine('='));
   addBytes(COMMANDS.BOLD_ON);
   addLine('*** OFFICIAL PAYMENT RECEIPT ***');

@@ -8,10 +8,10 @@ export default {
     extend: {
       colors: {
         ms: {
-          blue: '#0C3B9B',
-          'blue-hover': '#082C78',
-          'blue-dark': '#051C52',
-          'blue-light': '#EEF3FF',
+          blue: '#0E5530',
+          'blue-hover': '#0A4225',
+          'blue-dark': '#062C18',
+          'blue-light': '#EAF4EE',
           gold: '#C59B27',
           'gold-hover': '#A8811C',
           'gold-dark': '#8A670F',
@@ -19,8 +19,8 @@ export default {
           'gold-border': '#E4C76C',
         },
         brand: {
-          blue: '#0C3B9B',
-          'blue-hover': '#082C78',
+          blue: '#0E5530',
+          'blue-hover': '#0A4225',
           gold: '#C59B27',
           'gold-hover': '#A8811C',
           'gold-light': '#FDF8EA',
@@ -38,8 +38,8 @@ export default {
           900: '#4D3708',
         },
         apple: {
-          blue: '#0C3B9B',
-          'blue-hover': '#082C78',
+          blue: '#0E5530',
+          'blue-hover': '#0A4225',
           gold: '#C59B27',
           gray: '#F1F3F6',
           dark: '#1D1D1F',

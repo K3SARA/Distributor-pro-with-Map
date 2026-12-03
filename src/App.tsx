@@ -34,7 +34,15 @@ import { PreOrders } from './pages/PreOrders';
 import { InvoiceModal } from './components/InvoiceModal';
 import { CurrencyProvider, useCurrency, CURRENCIES } from './context/CurrencyContext';
 import { Order, User } from './types';
-import { AUTH_STORAGE_KEY, OFFLINE_USER_STORAGE_KEY, AUTH_EXPIRED_EVENT } from './services/api';
+import {
+  AUTH_STORAGE_KEY,
+  OFFLINE_USER_STORAGE_KEY,
+  AUTH_EXPIRED_EVENT,
+  AUTH_SETUP_REQUIRED_EVENT,
+  saveAuthSession
+} from './services/api';
+import { FirstRunSetup } from './pages/FirstRunSetup';
+import { BRAND } from './config/brand';
 
 export const AppContent: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -70,9 +78,31 @@ export const AppContent: React.FC = () => {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, []);
 
+  // The server is holding this session at first-run setup (e.g. another admin's PIN was reset):
+  // record the pending steps so the setup screen is shown.
+  useEffect(() => {
+    const onSetupRequired = (e: Event) => {
+      const setup = (e as CustomEvent).detail;
+      if (!setup) return;
+      setCurrentUser(prev => {
+        if (!prev) return prev;
+        const next = { ...prev, setup };
+        saveAuthSession(next);
+        return next;
+      });
+    };
+    window.addEventListener(AUTH_SETUP_REQUIRED_EVENT, onSetupRequired);
+    return () => window.removeEventListener(AUTH_SETUP_REQUIRED_EVENT, onSetupRequired);
+  }, []);
+
   // 1. Unauthenticated: Render dedicated Login Page
   if (!currentUser) {
     return <Login onLoginSuccess={setCurrentUser} />;
+  }
+
+  // 1b. Signed in with a default password, or an admin with no credit-override PIN yet
+  if (currentUser.setup?.changePassword || currentUser.setup?.setPin) {
+    return <FirstRunSetup user={currentUser} onComplete={setCurrentUser} onLogout={handleLogout} />;
   }
 
   // 2. Enterprise Supplier Portal (Tier 1 Principal Brand)
@@ -128,17 +158,17 @@ export const AppContent: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-white p-0.5 border border-[#C59B27]/40 flex items-center justify-center shrink-0 shadow-2xs">
-                <img src="/ms-logo.png" alt="M&S Enterprises" className="w-full h-full object-contain" />
+              <div className="w-8 h-8 rounded-xl overflow-hidden border border-[#C59B27]/50 flex items-center justify-center shrink-0 shadow-2xs bg-[#0A4225]">
+                <img src={BRAND.emblem} alt={BRAND.name} className="w-full h-full object-cover" />
               </div>
               <span className="font-bold text-slate-900 text-base tracking-tight">
-                M&amp;S Enterprises
+                {BRAND.name}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-[#0C3B9B] border border-blue-200/60 font-mono">
+            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-[#0E5530] border border-emerald-200/60 font-mono">
               {CURRENCIES[currency]?.symbol || 'Rs.'}
             </span>
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" title="Fleet Active" />
@@ -238,7 +268,7 @@ export const AppContent: React.FC = () => {
                 onClick={() => handleBottomNavClick(item.id)}
                 className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-150 min-w-[56px] ${
                   isActive
-                    ? 'text-[#0C3B9B] font-bold'
+                    ? 'text-[#0E5530] font-bold'
                     : 'text-slate-500 hover:text-slate-900 font-medium'
                 }`}
               >

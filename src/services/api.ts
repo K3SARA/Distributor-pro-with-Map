@@ -1,5 +1,6 @@
 import axios from 'axios';
 import {
+  SetupState,
   Product,
   Customer,
   Order,
@@ -92,7 +93,7 @@ export async function testServerUrl(url: string): Promise<{ success: boolean; me
     const clean = url.trim().replace(/\/+$/, '');
     const res = await axios.get(`${clean}/api/health`, { timeout: 4000 });
     if (res.status === 200) {
-      return { success: true, message: 'Connected to M&S Server (Status 200 OK)' };
+      return { success: true, message: 'Connected to the Wasthra Ceylon server (Status 200 OK)' };
     }
     return { success: false, message: `Server replied with status ${res.status}` };
   } catch (err: any) {
@@ -115,6 +116,19 @@ export const AUTH_STORAGE_KEY = 'distributor_auth_user';
 export const OFFLINE_USER_STORAGE_KEY = 'distributor_offline_user';
 /** Fired on window when the server rejects the saved login, so the app can return to the login screen. */
 export const AUTH_EXPIRED_EVENT = 'auth:expired';
+/**
+ * Fired on window (CustomEvent, detail = { changePassword, setPin }) when the server holds the user at
+ * first-run setup, so the app can show the setup screen.
+ */
+export const AUTH_SETUP_REQUIRED_EVENT = 'auth:setup-required';
+
+/** Saves the signed-in session. The offline copy is kept only once setup is complete. */
+export function saveAuthSession(user: User): void {
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+  if (!user.setup?.changePassword && !user.setup?.setPin) {
+    localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(user));
+  }
+}
 
 // Attach the login token. The server derives the user, role and branch scope from it.
 api.interceptors.request.use((config) => {
@@ -138,6 +152,9 @@ api.interceptors.response.use(
     const isLoginCall = String(error?.config?.url || '').includes('/auth/login');
     if (error?.response?.status === 401 && !isLoginCall && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
+    if (error?.response?.status === 403 && error.response.data?.code === 'SETUP_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(AUTH_SETUP_REQUIRED_EVENT, { detail: error.response.data.setup }));
     }
     return Promise.reject(error);
   }
@@ -506,9 +523,23 @@ export const ManufacturingService = {
     api.get<ManufacturingSummary>('/manufacturing/summary').then(r => r.data)
 };
 
+export interface AuthSessionResponse {
+  user: User;
+  token: string;
+  setup: SetupState;
+}
+
+/** Turns a login / first-run response into the user object kept in localStorage. */
+export function toSessionUser(res: AuthSessionResponse): User {
+  return { ...res.user, token: res.token, setup: res.setup };
+}
+
 export const AuthService = {
   login: (credentials: { username: string; password: string }) =>
-    api.post<{ user: User; token: string }>('/auth/login', credentials).then(r => r.data),
+    api.post<AuthSessionResponse>('/auth/login', credentials).then(r => r.data),
+  /** First-run setup: replace a default password and/or set the admin credit-override PIN. */
+  completeFirstRun: (data: { currentPassword?: string; newPassword?: string; newPin?: string }) =>
+    api.post<AuthSessionResponse>('/auth/first-run', data).then(r => r.data),
   getUsers: () =>
     api.get<User[]>('/users').then(r => r.data),
   createUser: (data: {

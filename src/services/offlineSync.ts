@@ -224,7 +224,7 @@ const INITIAL_OFFLINE_FALLBACK_DATA: CachedRepData = {
       id: 'lorry-1',
       vehicleNumber: 'WP ND-4589',
       driverName: 'Saman Kumara',
-      driverPhone: '0773669913',
+      driverPhone: '',
       routeId: 'route-1',
       status: 'ACTIVE',
       route: {

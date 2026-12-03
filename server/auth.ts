@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from './prisma';
+import { readStoredValue, writeStoredValue } from './appSettings';
 
 // ========================================================
 // PASSWORD HASHING (scrypt, built into Node — no native deps)
@@ -54,10 +55,12 @@ export function verifyPassword(plain: string, stored: string | null | undefined)
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days: reps may stay offline for days
 
-function resolveSecretFile(): string {
+const SECRET_KEY = 'authSecret';
+
+/** File used by an earlier version to hold the secret; imported once so existing logins stay valid. */
+function legacySecretFile(): string {
   if (process.env.AUTH_SECRET_FILE) return process.env.AUTH_SECRET_FILE;
   const dbUrl = process.env.DATABASE_URL || '';
-  // SQLite (desktop/Electron): keep the secret next to the database in the writable data folder
   if (dbUrl.startsWith('file:')) {
     const dbPath = dbUrl.slice('file:'.length);
     const dir = path.isAbsolute(dbPath) ? path.dirname(dbPath) : path.join(process.cwd(), 'prisma');
@@ -66,32 +69,52 @@ function resolveSecretFile(): string {
   return path.join(process.cwd(), '.auth-secret');
 }
 
-function loadSecret(): Buffer {
+let SECRET: Buffer | null = null;
+
+/**
+ * Loads the token signing secret. Call once at startup, before serving requests.
+ * Order: AUTH_SECRET env var, then the database (so it survives redeploys without any
+ * configuration), then a legacy secret file (moved into the database), else a new one.
+ */
+export async function initAuthSecret(): Promise<void> {
   const fromEnv = process.env.AUTH_SECRET;
-  if (fromEnv && fromEnv.length >= 32) return Buffer.from(fromEnv);
+  if (fromEnv && fromEnv.length >= 32) {
+    SECRET = Buffer.from(fromEnv);
+    return;
+  }
   if (fromEnv) console.warn('[Auth] AUTH_SECRET is shorter than 32 characters; ignoring it.');
 
-  const file = resolveSecretFile();
+  const stored = await readStoredValue<string>(SECRET_KEY);
+  if (typeof stored === 'string' && stored.length >= 32) {
+    SECRET = Buffer.from(stored);
+    return;
+  }
+
+  let secret: string | null = null;
   try {
+    const file = legacySecretFile();
     if (fs.existsSync(file)) {
       const existing = fs.readFileSync(file, 'utf-8').trim();
-      if (existing.length >= 32) return Buffer.from(existing);
+      if (existing.length >= 32) {
+        secret = existing;
+        console.log('[Auth] Moved the token signing secret from file into the database.');
+      }
     }
-    const generated = crypto.randomBytes(48).toString('base64');
-    fs.writeFileSync(file, generated, { encoding: 'utf-8', mode: 0o600 });
-    console.log(`[Auth] Generated new token signing secret at ${file}`);
-    return Buffer.from(generated);
-  } catch (err) {
-    console.warn(
-      '[Auth] Could not persist a signing secret; using a temporary one. ' +
-      'All users must log in again after each restart. Set AUTH_SECRET to fix this.',
-      err
-    );
-    return crypto.randomBytes(48);
+  } catch {
+    // unreadable legacy file: generate a new secret below
   }
+  if (!secret) {
+    secret = crypto.randomBytes(48).toString('base64');
+    console.log('[Auth] Generated a new token signing secret and saved it in the database.');
+  }
+  await writeStoredValue(SECRET_KEY, secret);
+  SECRET = Buffer.from(secret);
 }
 
-const SECRET = loadSecret();
+function getSecret(): Buffer {
+  if (!SECRET) throw new Error('Auth secret not initialised; call initAuthSecret() at startup');
+  return SECRET;
+}
 
 function b64url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -106,20 +129,27 @@ function passwordFingerprint(storedPassword: string): string {
 }
 
 function sign(data: string): string {
-  return b64url(crypto.createHmac('sha256', SECRET).update(data).digest());
+  return b64url(crypto.createHmac('sha256', getSecret()).update(data).digest());
 }
+
+// Bumped when the token format changes; tokens of other versions are rejected (users log in again).
+const TOKEN_VERSION = 2;
 
 interface TokenPayload {
-  sub: string; // user id
-  pv: string;  // password fingerprint
-  exp: number; // epoch ms
+  v: number;    // token format version
+  sub: string;  // user id
+  pv: string;   // password fingerprint
+  exp: number;  // epoch ms
+  sr: boolean;  // setup required: user signed in with a default password and must change it
 }
 
-export function issueToken(user: { id: string; password: string }): string {
+export function issueToken(user: { id: string; password: string }, opts: { setupRequired?: boolean } = {}): string {
   const payload: TokenPayload = {
+    v: TOKEN_VERSION,
     sub: user.id,
     pv: passwordFingerprint(user.password),
-    exp: Date.now() + TOKEN_TTL_MS
+    exp: Date.now() + TOKEN_TTL_MS,
+    sr: Boolean(opts.setupRequired)
   };
   const body = b64url(Buffer.from(JSON.stringify(payload)));
   return `${body}.${sign(body)}`;
@@ -131,12 +161,64 @@ function readToken(token: string): TokenPayload | null {
   if (!safeEqual(Buffer.from(sig), Buffer.from(sign(body)))) return null;
   try {
     const payload = JSON.parse(fromB64url(body).toString('utf-8')) as TokenPayload;
-    if (!payload.sub || !payload.pv || typeof payload.exp !== 'number') return null;
+    if (payload.v !== TOKEN_VERSION || !payload.sub || !payload.pv || typeof payload.exp !== 'number') return null;
     if (Date.now() > payload.exp) return null;
     return payload;
   } catch {
     return null;
   }
+}
+
+// ========================================================
+// FIRST-RUN SETUP: DEFAULT PASSWORDS & PIN RULES
+// ========================================================
+
+/** Passwords that shipped with the app (seed data, demo accounts) or are trivially guessable. */
+const DEFAULT_PASSWORDS = new Set([
+  'admin123', 'supplier123', 'dist123', 'navin123', 'rep123',
+  'password', 'password123', '12345678', '123456', 'admin', '1234'
+]);
+
+/** True when a plain-text password is a shipped default, or equals the username. */
+export function isDefaultPassword(plain: string, username: string): boolean {
+  const p = String(plain).trim().toLowerCase();
+  return DEFAULT_PASSWORDS.has(p) || p === String(username).trim().toLowerCase();
+}
+
+/** Returns an error message, or null when the new password is acceptable. */
+export function validateNewPassword(plain: string, username: string): string | null {
+  const p = String(plain || '');
+  if (p.trim().length < 8) return 'Password must be at least 8 characters.';
+  if (isDefaultPassword(p, username)) return 'Choose a password that is not a default password or your username.';
+  return null;
+}
+
+const WEAK_PINS = new Set(['8888', '1234', '12345', '123456', '1234567', '12345678', '4321', '0123', '1212', '2580']);
+
+/** Returns an error message, or null when the new credit-override PIN is acceptable. */
+export function validateNewPin(pin: string): string | null {
+  const p = String(pin || '').trim();
+  if (!/^\d{4,8}$/.test(p)) return 'PIN must be 4 to 8 digits.';
+  if (/^(\d)\1+$/.test(p) || WEAK_PINS.has(p)) return 'That PIN is too easy to guess. Choose another.';
+  return null;
+}
+
+/**
+ * Set by the server: whether the admin credit-override PIN still needs to be chosen.
+ * While true, admins are held at the first-run setup step.
+ */
+let pinSetupPending: () => boolean = () => false;
+export function setPinSetupCheck(fn: () => boolean): void {
+  pinSetupPending = fn;
+}
+
+export interface SetupState {
+  changePassword: boolean; // must replace a default password (not named "password": responses strip that key)
+  setPin: boolean;         // must set the credit-override PIN (admins only)
+}
+
+export function setupStateFor(role: string, passwordChangeRequired: boolean): SetupState {
+  return { changePassword: passwordChangeRequired, setPin: role === 'ADMIN' && pinSetupPending() };
 }
 
 // ========================================================
@@ -189,6 +271,7 @@ export interface AuthUser {
   distributorId: string | null;
   supplierId: string | null;
   lorryId: string | null;
+  setup?: SetupState;
 }
 
 declare global {
@@ -201,6 +284,8 @@ declare global {
 }
 
 const PUBLIC_API_PATHS = new Set(['/api/health', '/api/auth/login']);
+/** Reachable by signed-in users who still have first-run setup to finish. */
+const SETUP_ALLOWED_PATHS = new Set(['/api/auth/first-run']);
 
 /**
  * Rules checked in order; the first rule whose method and path prefix match decides
@@ -260,6 +345,18 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       supplierId: user.supplierId || null,
       lorryId: user.lorryId || null
     };
+
+    // First-run setup: until the user replaces a default password (and an admin sets the
+    // credit-override PIN), only the setup endpoint is reachable.
+    const setup = setupStateFor(authUser.role, payload.sr);
+    authUser.setup = setup;
+    if ((setup.changePassword || setup.setPin) && !SETUP_ALLOWED_PATHS.has(reqPath)) {
+      return res.status(403).json({
+        error: 'Finish setting up your account before continuing.',
+        code: 'SETUP_REQUIRED',
+        setup
+      });
+    }
 
     const roles = allowedRoles(req.method, reqPath);
     if (roles && !roles.includes(authUser.role)) {

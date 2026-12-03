@@ -85,6 +85,7 @@ import { LorryStockExchangeModal } from '../components/LorryStockExchangeModal';
 import { OfflineSyncService, QueuedOfflineBill } from '../services/offlineSync';
 import { executeSystemPrint } from '../utils/bluetoothPrinter';
 import { resolveTierUnitPrice } from '../utils/pricing';
+import { BRAND } from '../config/brand';
 
 interface CartItem {
   productId: string;
@@ -1036,7 +1037,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
           </style>
         </head>
         <body>
-          <h2>M&S Enterprises - Lorry Stock Available to Bill</h2>
+          <h2>${BRAND.legalName} - Lorry Stock Available to Bill</h2>
           <p>Vehicle: <strong>${selectedLorry?.vehicleNumber || 'Lorry'}</strong> | Driver: <strong>${selectedLorry?.driverName || 'Driver'}</strong></p>
           <p>Date: ${new Date().toLocaleString('en-GB')}</p>
           <table>

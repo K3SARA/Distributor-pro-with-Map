@@ -151,7 +151,7 @@ const AccountModal: React.FC<AccountModalProps> = ({ editing, onClose, onSave })
         <div className="flex gap-2 pt-1">
           <button onClick={onClose} className="flex-1 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Cancel</button>
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2.5 rounded-2xl bg-[#0C3B9B] text-white text-sm font-bold hover:bg-[#0A3386] transition disabled:opacity-50">
+            className="flex-1 py-2.5 rounded-2xl bg-[#0E5530] text-white text-sm font-bold hover:bg-[#0A4225] transition disabled:opacity-50">
             {saving ? 'Saving…' : editing ? 'Save Changes' : 'Add Account'}
           </button>
         </div>
@@ -426,7 +426,7 @@ export const BankController: React.FC = () => {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-[#0C3B9B]" /> Bank Controller
+            <Landmark className="w-6 h-6 text-[#0E5530]" /> Bank Controller
           </h1>
           <p className="text-sm text-slate-400 font-medium mt-0.5">Track your money across all bank accounts</p>
         </div>
@@ -436,7 +436,7 @@ export const BankController: React.FC = () => {
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
           <button onClick={() => { setShowAddTxn(true); setTxnAccountId(undefined); }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0C3B9B] text-white text-sm font-bold hover:bg-[#0A3386] transition shadow-sm shadow-blue-900/20">
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0E5530] text-white text-sm font-bold hover:bg-[#0A4225] transition shadow-sm shadow-emerald-900/20">
             <Plus className="w-4 h-4" /> Add Transaction
           </button>
         </div>
@@ -446,7 +446,7 @@ export const BankController: React.FC = () => {
       {summary && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: 'Total Balance', value: summary.totalBalance, icon: Wallet, color: 'text-[#0C3B9B]', bg: 'bg-blue-50' },
+            { label: 'Total Balance', value: summary.totalBalance, icon: Wallet, color: 'text-[#0E5530]', bg: 'bg-emerald-50' },
             { label: 'Accounts', value: summary.accountCount, icon: CreditCard, color: 'text-slate-700', bg: 'bg-slate-100', isCount: true },
             { label: 'Money In (Month)', value: summary.monthIn, icon: TrendingDown, color: 'text-emerald-700', bg: 'bg-emerald-50' },
             { label: 'Money Out (Month)', value: summary.monthOut, icon: TrendingUp, color: 'text-rose-700', bg: 'bg-rose-50' },
@@ -472,7 +472,7 @@ export const BankController: React.FC = () => {
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Accounts</h2>
           <button onClick={() => { setEditingAccount(null); setShowAddAccount(true); }}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#0C3B9B] hover:underline">
+            className="flex items-center gap-1.5 text-xs font-bold text-[#0E5530] hover:underline">
             <Plus className="w-3.5 h-3.5" /> New Account
           </button>
         </div>
@@ -480,7 +480,7 @@ export const BankController: React.FC = () => {
           <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-8 text-center">
             <Landmark className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-sm text-slate-400 font-medium">No bank accounts yet.</p>
-            <button onClick={() => setShowAddAccount(true)} className="mt-3 text-sm font-bold text-[#0C3B9B] hover:underline">Add your first account →</button>
+            <button onClick={() => setShowAddAccount(true)} className="mt-3 text-sm font-bold text-[#0E5530] hover:underline">Add your first account →</button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

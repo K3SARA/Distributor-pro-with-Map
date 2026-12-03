@@ -266,7 +266,7 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
           </form>
 
           <p className="text-[11px] text-slate-400 text-center">
-            Default Master PIN is <code className="font-mono font-bold text-slate-600 bg-slate-100 px-1 py-0.5 rounded">8888</code> (configurable in Settings). Admin passwords are also accepted.
+            Enter the credit-override PIN set by your administrator. Admin passwords are also accepted.
           </p>
         </div>
       </div>
