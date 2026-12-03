@@ -18,66 +18,15 @@ import {
   getCustomServerUrl,
   setCustomServerUrl,
   testServerUrl,
-  DEFAULT_MOBILE_SERVER_URL
+  DEFAULT_MOBILE_SERVER_URL,
+  AUTH_STORAGE_KEY,
+  OFFLINE_USER_STORAGE_KEY
 } from '../services/api';
 import { User } from '../types';
 
 interface LoginProps {
   onLoginSuccess: (user: User) => void;
 }
-
-const DEFAULT_OFFLINE_ACCOUNTS: Record<string, { password: string; user: User }> = {
-  navin: {
-    password: 'navin123',
-    user: {
-      id: 'rep-navin-offline',
-      username: 'navin',
-      fullName: 'Navin (Sales Rep)',
-      role: 'REP',
-      status: 'ACTIVE',
-      phone: '0773669913',
-      lorryId: 'lorry-1',
-      lorry: {
-        id: 'lorry-1',
-        vehicleNumber: 'WP ND-4589',
-        driverName: 'Saman Kumara',
-        routeId: 'route-1',
-        routeName: 'Route 1 - Kandy & Central Highway',
-        routeCode: 'RT-01'
-      }
-    }
-  },
-  admin: {
-    password: 'admin123',
-    user: {
-      id: 'admin-offline',
-      username: 'admin',
-      fullName: 'Managing Director',
-      role: 'ADMIN',
-      status: 'ACTIVE',
-      phone: '0707077551'
-    }
-  },
-  supplier: {
-    password: 'supplier123',
-    user: {
-      id: 'supplier-offline',
-      username: 'supplier',
-      fullName: 'Ceylon Agro Suppliers',
-      role: 'SUPPLIER',
-      status: 'ACTIVE',
-      supplierId: 'sup-1',
-      supplier: {
-        id: 'sup-1',
-        code: 'SUP-01',
-        name: 'Ceylon Agro Suppliers',
-        phone: '0112345678',
-        email: 'info@ceylonagro.lk',
-        outstandingBalance: 125000
-      }
-    }
-  }
-};
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
@@ -96,10 +45,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [testingConnection, setTestingConnection] = useState(false);
   const [connectionTestResult, setConnectionTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
-  // Cached user for offline login
+  // Last user who signed in online on this device (with their token), for offline entry
   const cachedUser: User | null = (() => {
     try {
-      const raw = localStorage.getItem('distributor_auth_user');
+      const raw = localStorage.getItem(OFFLINE_USER_STORAGE_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -141,32 +90,27 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         password: password.trim()
       });
 
-      const user = response.user;
-      localStorage.setItem('distributor_auth_user', JSON.stringify(user));
+      const user: User = { ...response.user, token: response.token };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+      localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(user));
       onLoginSuccess(user);
     } catch (err: any) {
       console.error('Login failure:', err);
       const isNetError = !err.response || err.code === 'ERR_NETWORK' || err.message?.toLowerCase().includes('network');
       if (isNetError) {
         const cleanUser = username.trim().toLowerCase();
-        const cleanPass = password.trim();
 
-        // 1. Check if matches locally cached user credentials
+        // Offline: allow the last user who signed in online on this device
         if (cachedUser && cachedUser.username.toLowerCase() === cleanUser) {
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cachedUser));
           onLoginSuccess(cachedUser);
           return;
         }
 
-        // 2. Check if matches preconfigured offline accounts
-        const matchedAccount = DEFAULT_OFFLINE_ACCOUNTS[cleanUser];
-        if (matchedAccount && matchedAccount.password === cleanPass) {
-          localStorage.setItem('distributor_auth_user', JSON.stringify(matchedAccount.user));
-          onLoginSuccess(matchedAccount.user);
-          return;
-        }
-
         setErrorMessage(
-          `Server offline. You can tap "⚡ Work in Offline Mode" below to bill without internet, or check Wi-Fi/Server Settings.`
+          cachedUser
+            ? `Server offline. You can tap "⚡ Work in Offline Mode" below to bill without internet, or check Wi-Fi/Server Settings.`
+            : 'Server offline. Sign in once while connected before using offline mode on this device. Check Wi-Fi/Server Settings.'
         );
       } else {
         setErrorMessage(
@@ -220,7 +164,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         </p>
 
         {/* Portal Quick Selector Tabs */}
-        <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-[11px] font-semibold text-slate-600">
+        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-[11px] font-semibold text-slate-600">
           <button
             type="button"
             onClick={() => {
@@ -236,6 +180,18 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           <button
             type="button"
             onClick={() => {
+              setUsername('distributor1');
+              setPassword('dist123');
+            }}
+            className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
+              username === 'distributor1' ? 'bg-white text-purple-900 shadow-2xs font-bold' : 'hover:text-slate-900'
+            }`}
+          >
+            🏪 Branch
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setUsername('admin');
               setPassword('admin123');
             }}
@@ -243,7 +199,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               username === 'admin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
             }`}
           >
-            🏭 Agency ERP
+            🏭 Agency
           </button>
           <button
             type="button"
@@ -255,7 +211,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               username === 'navin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
             }`}
           >
-            🚚 Sales Rep
+            🚚 Rep
           </button>
         </div>
 
@@ -339,26 +295,25 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             </button>
           </div>
 
-          {/* Universal Offline Entry Button (No Internet Needed) */}
+          {/* Offline entry for the last user who signed in online on this device */}
+          {cachedUser && (
           <div className="pt-2">
             <button
               type="button"
               onClick={() => {
-                const targetUser = cachedUser || DEFAULT_OFFLINE_ACCOUNTS.navin.user;
-                localStorage.setItem('distributor_auth_user', JSON.stringify(targetUser));
-                onLoginSuccess(targetUser);
+                localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cachedUser));
+                onLoginSuccess(cachedUser);
               }}
               className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-50 via-amber-100/70 to-amber-50 hover:from-amber-100 hover:to-amber-200 border border-amber-300 text-amber-900 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs active:scale-98"
               title="Work completely offline without any internet connection"
             >
               <WifiOff className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span>
-                {cachedUser
-                  ? `⚡ Enter Offline Mode (${cachedUser.fullName || cachedUser.username})`
-                  : '⚡ Work in Offline Mode (No Internet Needed)'}
+                {`⚡ Enter Offline Mode (${cachedUser.fullName || cachedUser.username})`}
               </span>
             </button>
           </div>
+          )}
 
           {/* Server Connection Bar */}
           <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
@@ -400,6 +355,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 className="px-2.5 py-1 text-[11px] rounded bg-blue-50 hover:bg-blue-100 text-[#0C3B9B] font-bold transition cursor-pointer"
               >
                 Supplier (supplier / supplier123)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUsername('distributor1');
+                  setPassword('dist123');
+                }}
+                className="px-2.5 py-1 text-[11px] rounded bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold transition cursor-pointer"
+              >
+                Distributor (distributor1 / dist123)
               </button>
               <button
                 type="button"

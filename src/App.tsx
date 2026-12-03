@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Menu,
   LayoutDashboard,
@@ -28,17 +28,21 @@ import { HrPayroll } from './pages/HrPayroll';
 import { Login } from './pages/Login';
 import { RepMobilePortal } from './pages/RepMobilePortal';
 import { SupplierPortal } from './pages/SupplierPortal';
+import { DistributorPortal } from './pages/DistributorPortal';
 import { BankController } from './pages/BankController';
 import { PreOrders } from './pages/PreOrders';
 import { InvoiceModal } from './components/InvoiceModal';
 import { CurrencyProvider, useCurrency, CURRENCIES } from './context/CurrencyContext';
 import { Order, User } from './types';
+import { AUTH_STORAGE_KEY, OFFLINE_USER_STORAGE_KEY, AUTH_EXPIRED_EVENT } from './services/api';
 
 export const AppContent: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
-      const saved = localStorage.getItem('distributor_auth_user');
-      return saved ? JSON.parse(saved) : null;
+      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+      const user: User | null = saved ? JSON.parse(saved) : null;
+      // Sessions saved before token login was introduced must sign in again.
+      return user?.token ? user : null;
     } catch {
       return null;
     }
@@ -50,9 +54,21 @@ export const AppContent: React.FC = () => {
   const { currency } = useCurrency();
 
   const handleLogout = () => {
-    localStorage.removeItem('distributor_auth_user');
+    localStorage.removeItem(AUTH_STORAGE_KEY);
     setCurrentUser(null);
   };
+
+  // The server rejected the saved token (expired, password changed, or account deactivated):
+  // drop it everywhere, including the offline copy, and return to the login screen.
+  useEffect(() => {
+    const onExpired = () => {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      localStorage.removeItem(OFFLINE_USER_STORAGE_KEY);
+      setCurrentUser(null);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
 
   // 1. Unauthenticated: Render dedicated Login Page
   if (!currentUser) {
@@ -68,6 +84,8 @@ export const AppContent: React.FC = () => {
   if (currentUser.role === 'REP') {
     return <RepMobilePortal user={currentUser} onLogout={handleLogout} />;
   }
+
+  // 4. Agency ERP Shell (Admin & Distributor Branches with Tenant Scoping)
 
   const bottomNavItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -155,9 +173,13 @@ export const AppContent: React.FC = () => {
 
           {currentTab === 'inventory' && (
             <Inventory 
-              onNavigateToSuppliers={() => setCurrentTab('suppliers')} 
+              onNavigateToSuppliers={() => setCurrentTab('supplier-pos')} 
               currentUser={currentUser} 
             />
+          )}
+
+          {currentTab === 'supplier-pos' && (
+            <DistributorPortal user={currentUser} onLogout={handleLogout} />
           )}
 
           {currentTab === 'suppliers' && <Suppliers />}

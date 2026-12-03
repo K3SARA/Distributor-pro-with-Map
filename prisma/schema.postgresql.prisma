@@ -38,9 +38,27 @@ model Product {
   loadingItems       LorryLoadingItem[]
   purchaseOrderItems PurchaseOrderItem[]
   orderReturns       OrderReturn[]
+  preOrderItems      PreOrderItem[]
+  priceTiers         ProductPriceTier[]
   recipes            Recipe[]            @relation("ProductRecipes")
   recipeItems        RecipeItem[]        @relation("RecipeComponents")
   productionRunItems ProductionRunItem[] @relation("RunConsumedItems")
+  distributorInventories DistributorInventory[]
+  distributorPOItems     DistributorPOItem[]
+  stockDispatchItems     StockDispatchItem[]
+}
+
+model ProductPriceTier {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  minQty    Int
+  unitPrice Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, minQty])
+  @@index([productId])
 }
 
 model StockMovement {
@@ -98,6 +116,7 @@ model Lorry {
   users            User[]
   locationLogs     LorryLocationHistory[]
   visits           CustomerVisit[]
+  preOrders        PreOrder[]
 }
 
 // Historical breadcrumb GPS track log for lorries/drivers
@@ -187,6 +206,7 @@ model Customer {
   discountPercentage Float    @default(0.0) // Flat discount %
   creditLimit        Float    @default(50000.0)
   outstandingBalance Float    @default(0.0) // Current credit balance
+  returnCreditBalance Float   @default(0.0) // Unredeemed return credits to apply to future bills
   maxCreditInvoices  Int      @default(1) // Max allowed unpaid bills before knock-off settlement required
 
   // Geolocation & Mapping
@@ -196,9 +216,13 @@ model Customer {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  distributorId String?
+  distributor   Distributor? @relation(fields: [distributorId], references: [id])
+
   orders   Order[]
   payments CustomerPayment[]
   visits   CustomerVisit[]
+  preOrders PreOrder[]
 }
 
 // --------------------------------------------------------
@@ -243,10 +267,13 @@ model Order {
   paymentStatus   String   @default("PAID") // UNPAID, PARTIAL, PAID
   paymentMethod   String   @default("CASH") // CASH, CREDIT, CHEQUE
 
-  subtotal       Float
-  discountAmount Float @default(0.0)
-  taxAmount      Float @default(0.0)
+  subtotal           Float
+  discountPercentage Float @default(0.0)
+  discountAmount     Float @default(0.0)
+  taxAmount          Float @default(0.0)
   returnAmount   Float @default(0.0) // Value of returned/damaged goods deducted from bill
+  appliedCreditAmount Float @default(0.0) // Prior return credit balance deducted from this bill
+  isExchangeOrder     Boolean @default(false) // True if order was an immediate item-for-item exchange
   netTotal       Float
   cashReceived   Float @default(0.0)
   paidAmount     Float @default(0.0) // Total amount paid against this specific bill
@@ -266,21 +293,28 @@ model Order {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  repId        String?
+  rep          User?        @relation("RepOrders", fields: [repId], references: [id])
+  distributorId String?
+  distributor  Distributor? @relation(fields: [distributorId], references: [id])
+
   items       OrderItem[]
   returns     OrderReturn[]
   allocations BillPaymentAllocation[]
 }
 
 model OrderItem {
-  id           String  @id @default(uuid())
-  orderId      String
-  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId    String
-  product      Product @relation(fields: [productId], references: [id])
-  quantity     Int // Billed / Paid quantity
-  freeQuantity Int     @default(0) // Free issues given on promotion
-  unitPrice    Float
-  lineTotal    Float
+  id              String  @id @default(uuid())
+  orderId         String
+  order           Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product @relation(fields: [productId], references: [id])
+  quantity        Int // Billed / Paid quantity
+  freeQuantity    Int     @default(0) // Free issues given on promotion
+  unitPrice       Float
+  discountPercent Float   @default(0.0) // Item discount percentage
+  discountAmount  Float   @default(0.0) // Item discount amount
+  lineTotal       Float
 }
 
 model OrderReturn {
@@ -297,6 +331,46 @@ model OrderReturn {
   createdAt  DateTime @default(now())
 
   @@index([orderId])
+  @@index([productId])
+}
+
+// --------------------------------------------------------
+// 4.1 PRE-ORDERS / OUT-OF-STOCK ADVANCE BOOKINGS
+// --------------------------------------------------------
+model PreOrder {
+  id               String         @id @default(uuid())
+  preOrderNumber   String         @unique // e.g. "PRE-20261122-0001"
+  customerId       String
+  customer         Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lorryId          String?
+  lorry            Lorry?         @relation(fields: [lorryId], references: [id])
+  userId           String?        // Rep or Office user
+  status           String         @default("PENDING") // PENDING, FULFILLED, CANCELLED
+  source           String         @default("REP") // "REP" (Rep Billing) | "OFFICE" (Office Bill Entry)
+  notes            String?
+  fulfilledOrderId String?        // Linked Sales Bill ID once fulfilled
+  fulfilledAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  items            PreOrderItem[]
+
+  @@index([customerId, status])
+  @@index([status])
+}
+
+model PreOrderItem {
+  id         String   @id @default(uuid())
+  preOrderId String
+  preOrder   PreOrder @relation(fields: [preOrderId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  quantity   Int      // Pre-ordered quantity
+  unitPrice  Float
+  lineTotal  Float
+  createdAt  DateTime @default(now())
+
+  @@index([preOrderId])
   @@index([productId])
 }
 
@@ -499,6 +573,9 @@ model User {
   lorry            Lorry?   @relation(fields: [lorryId], references: [id])
   supplierId       String?
   supplier         Supplier? @relation(fields: [supplierId], references: [id])
+  distributorId    String?
+  distributor      Distributor? @relation(fields: [distributorId], references: [id])
+  repOrders        Order[]   @relation("RepOrders")
   status           String   @default("ACTIVE") // "ACTIVE" | "INACTIVE"
   monthlyTarget    Float    @default(0.0) // Monthly revenue target amount
   dailyTarget      Float    @default(0.0) // Daily revenue target amount
@@ -550,17 +627,22 @@ model Employee {
 }
 
 model Attendance {
-  id           String    @id @default(uuid())
-  employeeId   String
-  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  date         DateTime  @default(now()) // Midnight ISO date
-  status       String    @default("PRESENT") // "PRESENT", "HALF_DAY", "ABSENT", "LEAVE"
-  checkInTime  String?   // e.g. "08:00"
-  checkOutTime String?   // e.g. "17:30"
-  otHours      Float     @default(0.0)
-  notes        String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                String    @id @default(uuid())
+  employeeId        String
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date              DateTime  @default(now()) // Midnight ISO date
+  status            String    @default("PRESENT") // "PRESENT", "HALF_DAY", "ABSENT", "LEAVE"
+  checkInTime       String?   // e.g. "08:00"
+  checkOutTime      String?   // e.g. "17:30"
+  checkInLatitude   Float?
+  checkInLongitude  Float?
+  checkOutLatitude  Float?
+  checkOutLongitude Float?
+  dutyHours         Float     @default(0.0) // Total shift hours
+  otHours           Float     @default(0.0)
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@unique([employeeId, date])
 }
@@ -656,14 +738,21 @@ model BankTransaction {
   balanceAfter  Float       @default(0.0)
 
   category      String      @default("OTHER")
+  // Categories: CASH_DEPOSIT | CUSTOMER_PAYMENT | LOAN_RECEIVED |
+  //             SUPPLIER_PAYMENT | SALARY | EXPENSE | LOAN_REPAYMENT |
+  //             CHEQUE_DEPOSIT | TRANSFER | OTHER
+
   description   String
-  reference     String?
+  reference     String?     // Cheque #, Slip #, Invoice # etc.
   transactedAt  DateTime    @default(now())
 
+  // Optional links to existing records
   relatedOrderId     String?
   relatedSupplierId  String?
   relatedEmployeeId  String?
-  transferToAccountId String?
+
+  // Transfer linkage
+  transferToAccountId String? // If this is a TRANSFER_OUT, points to destination account
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -693,3 +782,107 @@ model LorryStockTransferItem {
   quantity      Int                @default(0)
   freeQuantity  Int                @default(0)
 }
+
+// --------------------------------------------------------
+// 12. MULTI-TENANT 3-TIER HIERARCHY (SUPPLIER -> 8 DISTRIBUTORS -> REPS)
+// --------------------------------------------------------
+model Distributor {
+  id            String   @id @default(uuid())
+  code          String   @unique // e.g. "DIST-01" through "DIST-08"
+  name          String   // Branch name e.g. "Colombo Central Distribution"
+  contactPerson String?  // Branch manager
+  phone         String
+  email         String?
+  address       String?
+  city          String   @default("Colombo")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users          User[]
+  inventories    DistributorInventory[]
+  purchaseOrders DistributorPO[]
+  dispatches     StockDispatch[]
+  orders         Order[]
+  customers      Customer[]
+}
+
+model DistributorInventory {
+  id            String      @id @default(uuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stockQuantity Int         @default(0)
+  minStockAlert Int         @default(10)
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([distributorId, productId])
+  @@index([distributorId])
+  @@index([productId])
+}
+
+model DistributorPO {
+  id            String              @id @default(uuid())
+  poNumber      String              @unique // e.g. "DPO-202611-001"
+  distributorId String
+  distributor   Distributor         @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  status        String              @default("SUBMITTED") // SUBMITTED, APPROVED, DISPATCHED, RECEIVED, REJECTED
+  totalAmount   Float               @default(0.0)
+  notes         String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  items         DistributorPOItem[]
+  dispatches    StockDispatch[]
+
+  @@index([distributorId])
+}
+
+model DistributorPOItem {
+  id         String        @id @default(uuid())
+  poId       String
+  po         DistributorPO @relation(fields: [poId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+
+  @@index([poId])
+  @@index([productId])
+}
+
+model StockDispatch {
+  id             String              @id @default(uuid())
+  dispatchNumber String              @unique // e.g. "DSP-202611-001"
+  poId           String?
+  po             DistributorPO?      @relation(fields: [poId], references: [id])
+  distributorId  String
+  distributor    Distributor         @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  dispatchedById String?
+  status         String              @default("PENDING") // PENDING (In Transit), RECEIVED
+  notes          String?
+  dispatchedAt   DateTime            @default(now())
+  receivedAt     DateTime?
+
+  items          StockDispatchItem[]
+
+  @@index([distributorId])
+  @@index([poId])
+}
+
+model StockDispatchItem {
+  id         String        @id @default(uuid())
+  dispatchId String
+  dispatch   StockDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity   Int
+
+  @@index([dispatchId])
+  @@index([productId])
+}
+
+
+

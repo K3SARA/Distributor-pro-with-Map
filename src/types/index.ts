@@ -73,6 +73,15 @@ export interface LorryLoading {
   createdAt: string;
 }
 
+export interface ProductPriceTier {
+  id?: string;
+  productId?: string;
+  minQty: number;
+  unitPrice: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -91,6 +100,7 @@ export interface Product {
   isRawMaterial?: boolean;
   supplierId?: string | null;
   supplier?: Supplier | null;
+  priceTiers?: ProductPriceTier[];
   createdAt: string;
   updatedAt: string;
   lorryStocks?: {
@@ -715,11 +725,22 @@ export interface VehicleReturnsReport {
 export interface User {
   id: string;
   username: string;
+  password?: string;
+  /** Login token, present only on the signed-in user saved in localStorage. */
+  token?: string;
   fullName: string;
-  role: 'ADMIN' | 'REP' | 'SUPPLIER';
+  role: 'ADMIN' | 'REP' | 'SUPPLIER' | 'DISTRIBUTOR';
   phone?: string | null;
   lorryId?: string | null;
   supplierId?: string | null;
+  distributorId?: string | null;
+  distributor?: {
+    id: string;
+    code: string;
+    name: string;
+    phone?: string | null;
+    city?: string;
+  } | null;
   supplier?: {
     id: string;
     code: string;
@@ -1211,5 +1232,142 @@ export interface LorryStockTransfer {
   createdAt: string;
   items: LorryStockTransferItem[];
 }
+
+// --------------------------------------------------------
+// 12. 3-TIER HIERARCHY (SUPPLIER -> 8 DISTRIBUTORS -> REPS)
+// --------------------------------------------------------
+export interface Distributor {
+  id: string;
+  code: string;
+  name: string;
+  contactPerson?: string | null;
+  phone: string;
+  email?: string | null;
+  address?: string | null;
+  city: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalStockUnits?: number;
+  userCount?: number;
+  pendingPOCount?: number;
+  users?: User[];
+}
+
+export interface DistributorMetrics {
+  totalDistributors: number;
+  activeCount: number;
+  maxCapacity: number;
+  remainingSlots: number;
+  isCapacityFull: boolean;
+}
+
+export interface DistributorInventoryItem {
+  id: string;
+  distributorId: string;
+  productId: string;
+  sku: string;
+  name: string;
+  category: string;
+  unit: string;
+  unitPrice: number;
+  costPrice: number;
+  stockQuantity: number;
+  minStockAlert: number;
+  isLowStock: boolean;
+  updatedAt: string;
+}
+
+export interface DistributorInventorySummary {
+  totalSkus: number;
+  totalUnits: number;
+  totalValuation: number;
+  lowStockCount: number;
+}
+
+export interface DistributorPOItem {
+  id: string;
+  poId: string;
+  productId: string;
+  product?: Product;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+}
+
+export interface DistributorPO {
+  id: string;
+  poNumber: string;
+  distributorId: string;
+  distributor?: Distributor;
+  status: 'SUBMITTED' | 'APPROVED' | 'DISPATCHED' | 'RECEIVED' | 'REJECTED' | 'CANCELLED';
+  totalAmount: number;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: DistributorPOItem[];
+  dispatches?: StockDispatch[];
+}
+
+export interface StockDispatchItem {
+  id: string;
+  dispatchId: string;
+  productId: string;
+  product?: Product;
+  quantity: number;
+}
+
+export interface StockDispatch {
+  id: string;
+  dispatchNumber: string;
+  poId?: string | null;
+  po?: { id: string; poNumber: string; totalAmount: number; createdAt: string } | null;
+  distributorId: string;
+  distributor?: Distributor;
+  dispatchedById?: string | null;
+  status: 'PENDING' | 'RECEIVED';
+  notes?: string | null;
+  dispatchedAt: string;
+  receivedAt?: string | null;
+  items: StockDispatchItem[];
+}
+
+export interface DistributorComparisonItem {
+  id: string;
+  code: string;
+  name: string;
+  contactPerson?: string | null;
+  phone: string;
+  email?: string | null;
+  city?: string | null;
+  address?: string | null;
+  isActive: boolean;
+  totalSales: number;
+  totalOrdersCount: number;
+  cashCollected: number;
+  totalPOValue: number;
+  totalPOsCount: number;
+  fulfilledPOsCount: number;
+  fulfillmentRate: number;
+  totalStockUnits: number;
+  stockValuation: number;
+  activeRepsCount: number;
+  totalCustomersCount: number;
+  totalDispatchedUnits: number;
+  rank: number;
+  performanceBadge: string;
+}
+
+export interface DistributorNetworkSummary {
+  totalDistributors: number;
+  activeDistributors: number;
+  networkTotalSales: number;
+  networkTotalPOValue: number;
+  networkTotalStockUnits: number;
+  networkTotalStockValuation: number;
+  topPerformer?: DistributorComparisonItem | null;
+}
+
+
 
 

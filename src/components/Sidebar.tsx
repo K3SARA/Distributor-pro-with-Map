@@ -22,6 +22,7 @@ import {
   MapPin,
   Landmark,
   Clock,
+  ShoppingCart,
   X
 } from 'lucide-react';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
@@ -69,7 +70,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Operations Workflow',
       items: [
         { id: 'inventory', label: 'Warehouse Stock', icon: Boxes, badge: 'Step 1', badgeTone: 'step' },
-        { id: 'suppliers', label: 'Suppliers', icon: Building2, badge: 'Stock In', badgeTone: 'inward' },
+        { id: 'supplier-pos', label: 'Supplier POs & Stock', icon: ShoppingCart, badge: 'Stock In', badgeTone: 'inward' },
+        { id: 'suppliers', label: 'Suppliers', icon: Building2, badge: 'Vendors', badgeTone: 'step' },
         { id: 'manufacturing', label: 'Manufacturing & BOM', icon: Factory, badge: 'Production', badgeTone: 'inward' },
         { id: 'lorry-loading', label: 'Morning Lorry Load', icon: Truck, badge: 'Step 2', badgeTone: 'step' },
         { id: 'bill-entry', label: 'Office Bill Entry', icon: Receipt, badge: 'Step 3', badgeTone: 'step' },
@@ -153,8 +155,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
+        {/* Distributor Branch Identification Card */}
+        {currentUser?.distributor && (
+          <div className="mx-4.5 mt-3 p-3 rounded-2xl bg-slate-900 text-white shadow-sm flex items-center justify-between">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-white/20 text-white tracking-wider">
+                  {currentUser.distributor.code}
+                </span>
+                <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Branch Portal</span>
+              </div>
+              <h4 className="text-xs font-bold text-white truncate max-w-[170px]">
+                {currentUser.distributor.name}
+              </h4>
+              <p className="text-[10px] text-slate-400 truncate">{currentUser.distributor.city}</p>
+            </div>
+            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" title="Branch Connected" />
+          </div>
+        )}
+
         {/* Fleet Route Live Status */}
-        <div className="px-4.5 pt-3.5 pb-2">
+        <div className="px-4.5 pt-3 pb-2">
           <div className="flex items-center justify-between px-3.5 py-1.5 bg-emerald-50/90 border border-emerald-200/60 rounded-xl text-xs font-semibold text-emerald-800">
             <span className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>

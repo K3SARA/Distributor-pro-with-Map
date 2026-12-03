@@ -43,7 +43,15 @@ import {
   LorryStockTransfer,
   LorryStockTransferItem,
   PreOrder,
-  PreOrderItem
+  PreOrderItem,
+  Distributor,
+  DistributorMetrics,
+  DistributorInventoryItem,
+  DistributorInventorySummary,
+  DistributorPO,
+  StockDispatch,
+  DistributorComparisonItem,
+  DistributorNetworkSummary
 } from '../types';
 
 import { Capacitor } from '@capacitor/core';
@@ -101,6 +109,39 @@ const api = axios.create({
   },
   timeout: 15000
 });
+
+export const AUTH_STORAGE_KEY = 'distributor_auth_user';
+/** Last user who signed in online on this device (token included), kept after logout for offline entry. */
+export const OFFLINE_USER_STORAGE_KEY = 'distributor_offline_user';
+/** Fired on window when the server rejects the saved login, so the app can return to the login screen. */
+export const AUTH_EXPIRED_EVENT = 'auth:expired';
+
+// Attach the login token. The server derives the user, role and branch scope from it.
+api.interceptors.request.use((config) => {
+  try {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+      const token = saved ? JSON.parse(saved)?.token : null;
+      if (token) {
+        config.headers['Authorization'] = `Bearer ${token}`;
+      }
+    }
+  } catch {
+    // ignore parse error in offline or initial load
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginCall = String(error?.config?.url || '').includes('/auth/login');
+    if (error?.response?.status === 401 && !isLoginCall && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const ProductService = {
   getAll: (lowStock?: boolean, search?: string) =>
@@ -467,7 +508,7 @@ export const ManufacturingService = {
 
 export const AuthService = {
   login: (credentials: { username: string; password: string }) =>
-    api.post<{ user: User }>('/auth/login', credentials).then(r => r.data),
+    api.post<{ user: User; token: string }>('/auth/login', credentials).then(r => r.data),
   getUsers: () =>
     api.get<User[]>('/users').then(r => r.data),
   createUser: (data: {
@@ -487,6 +528,14 @@ export const AuthService = {
     api.delete<{ success: boolean }>(`/users/${id}`).then(r => r.data),
   getMyTargets: (params: { userId?: string; lorryId?: string }) =>
     api.get<RepTargetProgress>('/reps/my-targets', { params }).then(r => r.data)
+};
+
+export const UserService = {
+  getAll: (params?: { distributorId?: string }) =>
+    api.get<User[]>('/users', { params }).then(r => r.data),
+  create: (data: any) => api.post<User>('/users', data).then(r => r.data),
+  update: (id: string, data: any) => api.put<User>(`/users/${id}`, data).then(r => r.data),
+  delete: (id: string) => api.delete<{ success: boolean }>(`/users/${id}`).then(r => r.data)
 };
 
 export const BackupService = {
@@ -827,3 +876,45 @@ export const RepAttendanceService = {
   getCurrentSalarySlip: (params?: { userId?: string; lorryId?: string; month?: number; year?: number }) =>
     api.get<RepSalarySlipPreview>('/rep/salary-slip/current', { params }).then(r => r.data),
 };
+
+export const DistributorService = {
+  list: () =>
+    api.get<{ distributors: Distributor[]; metrics: DistributorMetrics }>('/distributors').then(r => r.data),
+  getComparison: () =>
+    api.get<{
+      distributors: DistributorComparisonItem[];
+      summary: DistributorNetworkSummary;
+    }>('/distributors/comparison').then(r => r.data),
+  create: (data: {
+    name: string;
+    contactPerson?: string;
+    phone: string;
+    email?: string;
+    address?: string;
+    city?: string;
+    adminUsername?: string;
+    adminPassword?: string;
+  }) => api.post<{ distributor: Distributor; adminUser?: User }>('/distributors', data).then(r => r.data),
+  update: (id: string, data: Partial<Distributor> & { adminUsername?: string; adminPassword?: string }) =>
+    api.put<Distributor>(`/distributors/${id}`, data).then(r => r.data),
+  getInventory: (distributorId: string, search?: string) =>
+    api.get<{ items: DistributorInventoryItem[]; summary: DistributorInventorySummary }>('/distributor/inventory', {
+      params: { distributorId, search }
+    }).then(r => r.data),
+  createPO: (data: {
+    distributorId: string;
+    notes?: string;
+    items: { productId: string; quantity: number; unitPrice: number }[];
+  }) => api.post<DistributorPO>('/distributor/pos', data).then(r => r.data),
+  listPOs: (params?: { distributorId?: string; status?: string }) =>
+    api.get<DistributorPO[]>('/distributor/pos', { params }).then(r => r.data),
+  updatePOStatus: (id: string, status: string) =>
+    api.put<DistributorPO>(`/distributor/pos/${id}/status`, { status }).then(r => r.data),
+  dispatchStock: (poId: string, data: { notes?: string; items?: { productId: string; quantity: number }[]; dispatchedById?: string }) =>
+    api.post<StockDispatch>(`/supplier/pos/${poId}/dispatch`, data).then(r => r.data),
+  listDispatches: (params?: { distributorId?: string; status?: string }) =>
+    api.get<StockDispatch[]>('/distributor/dispatches', { params }).then(r => r.data),
+  receiveStock: (dispatchId: string) =>
+    api.post<{ success: boolean; message: string; dispatch: StockDispatch }>(`/distributor/dispatches/${dispatchId}/receive`).then(r => r.data)
+};
+

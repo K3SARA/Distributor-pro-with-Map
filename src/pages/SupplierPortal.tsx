@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Building2,
   Package,
@@ -20,12 +20,23 @@ import {
   Calendar,
   ChevronRight,
   Award,
-  X
+  Trophy,
+  ShoppingCart,
+  Search,
+  Filter,
+  SlidersHorizontal,
+  Pencil,
+  X,
+  Eye,
+  EyeOff,
+  KeyRound
 } from 'lucide-react';
-import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService } from '../services/api';
-import { User, Supplier } from '../types';
+import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService } from '../services/api';
+import { User, Supplier, Distributor, DistributorMetrics, DistributorPO } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 import { DistributorPerformance } from './DistributorPerformance';
+import { DistributorComparativeLeaderboard } from '../components/DistributorComparativeLeaderboard';
+import { BranchStockBreakdownModal } from '../components/BranchStockBreakdownModal';
 
 interface SupplierPortalProps {
   user: User;
@@ -36,9 +47,96 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<SupplierPortalDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE'>('OVERVIEW');
+  const [performanceSubView, setPerformanceSubView] = useState<'LEADERBOARD' | 'FLEET_ANALYTICS'>('LEADERBOARD');
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(user.supplierId || '');
+
+  // Multi-Tenant Distributors (Max 8 Capacity) & POs State
+  const [distributors, setDistributors] = useState<Distributor[]>([]);
+  const [distributorMetrics, setDistributorMetrics] = useState<DistributorMetrics | null>(null);
+  const [distributorPOs, setDistributorPOs] = useState<DistributorPO[]>([]);
+  const [selectedStockDistributor, setSelectedStockDistributor] = useState<Distributor | null>(null);
+
+  // PO Filtering State (Distributor Branch, Status, Search)
+  const [poDistributorFilter, setPoDistributorFilter] = useState<string>('ALL');
+  const [poStatusFilter, setPoStatusFilter] = useState<string>('ALL');
+  const [poSearchQuery, setPoSearchQuery] = useState<string>('');
+
+  const filteredDistributorPOs = useMemo(() => {
+    return distributorPOs.filter(po => {
+      // 1. Distributor Branch Filter
+      if (poDistributorFilter !== 'ALL' && po.distributorId !== poDistributorFilter) {
+        return false;
+      }
+      // 2. PO Status Filter
+      if (poStatusFilter !== 'ALL' && po.status !== poStatusFilter) {
+        return false;
+      }
+      // 3. Search Query
+      if (poSearchQuery.trim()) {
+        const q = poSearchQuery.toLowerCase().trim();
+        const matchPoNumber = po.poNumber.toLowerCase().includes(q);
+        const matchDistName = po.distributor?.name?.toLowerCase().includes(q) || po.distributor?.code?.toLowerCase().includes(q);
+        const matchNotes = po.notes?.toLowerCase().includes(q);
+        const matchItems = po.items?.some(it => it.product?.name?.toLowerCase().includes(q) || it.product?.sku?.toLowerCase().includes(q));
+        if (!matchPoNumber && !matchDistName && !matchNotes && !matchItems) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [distributorPOs, poDistributorFilter, poStatusFilter, poSearchQuery]);
+  const [showAddDistributorModal, setShowAddDistributorModal] = useState<boolean>(false);
+  const [submittingDistributor, setSubmittingDistributor] = useState<boolean>(false);
+  const [newDistForm, setNewDistForm] = useState({
+    name: '',
+    contactPerson: '',
+    phone: '',
+    email: '',
+    city: 'Colombo',
+    address: '',
+    adminUsername: '',
+    adminPassword: ''
+  });
+
+  // Edit Distributor Modal State
+  const [editingDistributor, setEditingDistributor] = useState<Distributor | null>(null);
+  const [submittingEditDistributor, setSubmittingEditDistributor] = useState<boolean>(false);
+  const [showEditPassword, setShowEditPassword] = useState<boolean>(false);
+  const [editDistForm, setEditDistForm] = useState({
+    name: '',
+    contactPerson: '',
+    phone: '',
+    email: '',
+    city: 'Colombo',
+    address: '',
+    isActive: true,
+    adminUsername: '',
+    adminPassword: ''
+  });
+
+  const handleOpenEditDistributor = (dist: Distributor) => {
+    const branchAdmin = dist.users?.find(u => u.role === 'DISTRIBUTOR') || dist.users?.[0];
+    setEditingDistributor(dist);
+    setShowEditPassword(false);
+    setEditDistForm({
+      name: dist.name || '',
+      contactPerson: dist.contactPerson || '',
+      phone: dist.phone || '',
+      email: dist.email || '',
+      city: dist.city || 'Colombo',
+      address: dist.address || '',
+      isActive: dist.isActive ?? true,
+      adminUsername: branchAdmin?.username || '',
+      adminPassword: '' // passwords are never sent by the server; blank keeps the current one
+    });
+  };
+
+  // PO Dispatch Modal State
+  const [selectedPOForDispatch, setSelectedPOForDispatch] = useState<DistributorPO | null>(null);
+  const [poDispatchNotes, setPoDispatchNotes] = useState<string>('');
+  const [submittingPODispatch, setSubmittingPODispatch] = useState<boolean>(false);
 
   // Dispatch Stock Modal State
   const [showDispatchModal, setShowDispatchModal] = useState<boolean>(false);
@@ -100,12 +198,18 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const loadData = async (supId?: string) => {
     try {
       setLoading(true);
-      const [dashData, supList] = await Promise.all([
+      const [dashData, supList, distRes, posRes] = await Promise.all([
         EnterpriseSupplierService.getDashboard(supId || selectedSupplierId || undefined),
-        EnterpriseSupplierService.getSuppliers()
+        EnterpriseSupplierService.getSuppliers(),
+        DistributorService.list().catch(() => ({ distributors: [], metrics: { totalDistributors: 0, activeCount: 0, maxCapacity: 8, remainingSlots: 8, isCapacityFull: false } })),
+        DistributorService.listPOs().catch(() => [])
       ]);
       setData(dashData);
       setSuppliersList(supList);
+      setDistributors(distRes.distributors || []);
+      setDistributorMetrics(distRes.metrics || null);
+      setDistributorPOs(posRes || []);
+
       if (!selectedSupplierId && dashData.supplier) {
         setSelectedSupplierId(dashData.supplier.id);
       }
@@ -113,6 +217,94 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
       console.error('[Supplier Portal] Failed to load data:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCreateDistributorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDistForm.name.trim() || !newDistForm.phone.trim()) {
+      alert('Branch name and phone number are required.');
+      return;
+    }
+    try {
+      setSubmittingDistributor(true);
+      const res = await DistributorService.create({
+        name: newDistForm.name.trim(),
+        contactPerson: newDistForm.contactPerson.trim() || undefined,
+        phone: newDistForm.phone.trim(),
+        email: newDistForm.email.trim() || undefined,
+        city: newDistForm.city.trim() || 'Colombo',
+        address: newDistForm.address.trim() || undefined,
+        adminUsername: newDistForm.adminUsername.trim() || undefined,
+        adminPassword: newDistForm.adminPassword.trim() || undefined
+      });
+
+      setShowAddDistributorModal(false);
+      setNewDistForm({
+        name: '',
+        contactPerson: '',
+        phone: '',
+        email: '',
+        city: 'Colombo',
+        address: '',
+        adminUsername: '',
+        adminPassword: ''
+      });
+      setDispatchSuccessToast(`✅ Distributor Branch "${res.distributor.name}" (${res.distributor.code}) created successfully!`);
+      setTimeout(() => setDispatchSuccessToast(null), 5000);
+      loadData();
+    } catch (err: any) {
+      alert(err.response?.data?.error || err.message || 'Failed to create distributor');
+    } finally {
+      setSubmittingDistributor(false);
+    }
+  };
+
+  const handleUpdateDistributorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDistributor) return;
+    try {
+      setSubmittingEditDistributor(true);
+      const res = await DistributorService.update(editingDistributor.id, {
+        name: editDistForm.name.trim(),
+        contactPerson: editDistForm.contactPerson.trim() || undefined,
+        phone: editDistForm.phone.trim(),
+        email: editDistForm.email.trim() || undefined,
+        city: editDistForm.city.trim() || undefined,
+        address: editDistForm.address.trim() || undefined,
+        isActive: editDistForm.isActive,
+        adminUsername: editDistForm.adminUsername.trim() || undefined,
+        adminPassword: editDistForm.adminPassword.trim() || undefined
+      });
+
+      setEditingDistributor(null);
+      setDispatchSuccessToast(`✅ Distributor "${res.name}" (${editingDistributor.code}) updated successfully!`);
+      setTimeout(() => setDispatchSuccessToast(null), 4000);
+      loadData();
+    } catch (err: any) {
+      alert(err.response?.data?.error || err.message || 'Failed to update distributor branch');
+    } finally {
+      setSubmittingEditDistributor(false);
+    }
+  };
+
+  const handleDispatchPOSubmit = async () => {
+    if (!selectedPOForDispatch) return;
+    try {
+      setSubmittingPODispatch(true);
+      const res = await DistributorService.dispatchStock(selectedPOForDispatch.id, {
+        notes: poDispatchNotes.trim() || undefined,
+        dispatchedById: user.id
+      });
+      setSelectedPOForDispatch(null);
+      setPoDispatchNotes('');
+      setDispatchSuccessToast(`✅ Shipment ${res.dispatchNumber} dispatched to ${selectedPOForDispatch.distributor?.name}!`);
+      setTimeout(() => setDispatchSuccessToast(null), 5000);
+      loadData();
+    } catch (err: any) {
+      alert(err.response?.data?.error || err.message || 'Failed to dispatch purchase order');
+    } finally {
+      setSubmittingPODispatch(false);
     }
   };
 
@@ -279,6 +471,37 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
           >
             <TrendingUp className="w-4 h-4" />
             <span>Executive Overview</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('DISTRIBUTORS')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              activeTab === 'DISTRIBUTORS'
+                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Distributors ({distributors.length}/8)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('DISTRIBUTOR_POS')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              activeTab === 'DISTRIBUTOR_POS'
+                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Branch POs</span>
+            {distributorPOs.filter(p => p.status === 'SUBMITTED').length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-white font-bold">
+                {distributorPOs.filter(p => p.status === 'SUBMITTED').length}
+              </span>
+            )}
           </button>
 
           <button
@@ -743,10 +966,522 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         )}
 
         {/* ======================================================== */}
-        {/* TAB 5: DISTRIBUTOR PERFORMANCE ANALYTICS */}
+        {/* TAB: 8-TIER DISTRIBUTOR CAPACITY & ROSTER */}
+        {/* ======================================================== */}
+        {activeTab === 'DISTRIBUTORS' && (
+          <div className="space-y-6 animate-in fade-in">
+            {/* Capacity Status Banner */}
+            <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900 tracking-tight">Authorized Distributor Network</h2>
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                    distributors.length >= 8 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  }`}>
+                    {distributors.length} of 8 Slots Occupied
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Each distributor operates with dedicated login credentials, isolated branch inventory, and direct PO pipeline.
+                </p>
+                {/* 8-dot capacity visual indicator */}
+                <div className="flex items-center gap-1.5 pt-2">
+                  {[...Array(8)].map((_, i) => (
+                    <div
+                      key={i}
+                      className={`h-2 rounded-full transition-all ${
+                        i < distributors.length
+                          ? 'w-6 bg-slate-900'
+                          : 'w-6 bg-slate-200 border border-slate-300'
+                      }`}
+                      title={i < distributors.length ? `Distributor Slot ${i + 1}: Occupied` : `Distributor Slot ${i + 1}: Available`}
+                    />
+                  ))}
+                  <span className="text-[11px] font-mono text-slate-400 ml-2">
+                    {Math.max(0, 8 - distributors.length)} slot(s) remaining
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={distributors.length >= 8}
+                onClick={() => setShowAddDistributorModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Distributor Branch</span>
+              </button>
+            </div>
+
+            {/* 8-Slot Grid Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Active Distributors */}
+              {distributors.map(dist => (
+                <div
+                  key={dist.id}
+                  className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-slate-100 text-slate-900 border border-slate-200">
+                        {dist.code}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          dist.isActive !== false
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        }`}>
+                          <CheckCircle2 className={`w-3 h-3 ${dist.isActive !== false ? 'text-emerald-600' : 'text-slate-400'}`} />
+                          {dist.isActive !== false ? 'Active Branch' : 'Paused'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditDistributor(dist)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+                          title="Edit Branch Profile"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug">{dist.name}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">{dist.city || 'Colombo'} • {dist.contactPerson || 'Branch Manager'}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+                      <div
+                        onClick={() => setSelectedStockDistributor(dist)}
+                        className="p-2 bg-slate-50 rounded-xl hover:bg-blue-50/70 border border-transparent hover:border-blue-200 transition-all cursor-pointer group"
+                        title="Click to view itemized product stock breakdown"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-slate-400 group-hover:text-blue-600 font-medium block uppercase transition-colors">Branch Stock</span>
+                          <span className="text-[10px] text-blue-500 opacity-0 group-hover:opacity-100 font-bold transition-opacity">View →</span>
+                        </div>
+                        <span className="text-sm font-bold text-slate-900 group-hover:text-blue-700 font-mono transition-colors">
+                          {dist.totalStockUnits || 0} <span className="text-[10px] font-normal text-slate-500">units</span>
+                        </span>
+                      </div>
+                      <div className="p-2 bg-slate-50 rounded-xl">
+                        <span className="text-[10px] text-slate-400 font-medium block uppercase">Sales Reps</span>
+                        <span className="text-sm font-bold text-slate-900 font-mono">
+                          {dist.userCount || 0} <span className="text-[10px] font-normal text-slate-500">active</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-slate-500 space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="w-3 h-3 text-slate-400" />
+                        <span>{dist.phone}</span>
+                      </div>
+                      {dist.email && (
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{dist.email}</span>
+                        </div>
+                      )}
+                      {(() => {
+                        const branchLogin = dist.users?.find(u => u.role === 'DISTRIBUTOR') || dist.users?.[0];
+                        return branchLogin ? (
+                          <div className="flex items-center gap-1.5 text-slate-500">
+                            <KeyRound className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span className="font-mono text-[11px] text-slate-600 truncate">@{branchLogin.username}</span>
+                          </div>
+                        ) : null;
+                      })()}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-400 text-[11px]">
+                      {dist.pendingPOCount || 0} POs filed
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditDistributor(dist)}
+                        className="text-slate-600 hover:text-slate-900 font-semibold text-xs hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3 text-slate-400" />
+                        <span>Edit</span>
+                      </button>
+                      <span className="text-slate-200">•</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPoDistributorFilter(dist.id);
+                          setActiveTab('DISTRIBUTOR_POS');
+                        }}
+                        className="text-blue-600 font-bold text-xs hover:underline flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <span>View POs</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {/* Vacant Slots (Up to 8) */}
+              {[...Array(Math.max(0, 8 - distributors.length))].map((_, i) => (
+                <div
+                  key={`empty-${i}`}
+                  onClick={() => setShowAddDistributorModal(true)}
+                  className="p-5 rounded-2xl border-2 border-dashed border-slate-200 hover:border-slate-300 hover:bg-slate-50/50 transition-all flex flex-col items-center justify-center text-center space-y-2.5 cursor-pointer min-h-[220px]"
+                >
+                  <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+                    <Plus className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-700 block">
+                      Distributor Slot #{distributors.length + i + 1} Available
+                    </span>
+                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                      Click to onboard branch
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* TAB: INCOMING DISTRIBUTOR PURCHASE ORDERS (POS) */}
+        {/* ======================================================== */}
+        {activeTab === 'DISTRIBUTOR_POS' && (
+          <div className="space-y-4 animate-in fade-in">
+            {/* Header & Controls Card */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <ShoppingCart className="w-4 h-4 text-blue-600" />
+                    <span>Distributor Purchase Orders (POs)</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Orders submitted by distributor branches requesting product fulfillment</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="px-2.5 py-1 rounded-xl bg-slate-100 font-mono text-xs font-bold text-slate-700">
+                    {filteredDistributorPOs.length === distributorPOs.length
+                      ? `${distributorPOs.length} Total POs`
+                      : `Showing ${filteredDistributorPOs.length} of ${distributorPOs.length} POs`}
+                  </span>
+                  {(poDistributorFilter !== 'ALL' || poStatusFilter !== 'ALL' || poSearchQuery.trim() !== '') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPoDistributorFilter('ALL');
+                        setPoStatusFilter('ALL');
+                        setPoSearchQuery('');
+                      }}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reset Filters</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Distributor Branch Quick Filter Pills */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <span className="flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    Filter by Distributor Branch
+                  </span>
+                  {poDistributorFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setPoDistributorFilter('ALL')}
+                      className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
+                    >
+                      Show All Branches
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                  <button
+                    type="button"
+                    onClick={() => setPoDistributorFilter('ALL')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                      poDistributorFilter === 'ALL'
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
+                    }`}
+                  >
+                    <span>All Branches</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      poDistributorFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-800'
+                    }`}>
+                      {distributorPOs.length}
+                    </span>
+                  </button>
+
+                  {distributors.map(dist => {
+                    const branchPOCount = distributorPOs.filter(p => p.distributorId === dist.id).length;
+                    const isSelected = poDistributorFilter === dist.id;
+
+                    return (
+                      <button
+                        key={dist.id}
+                        type="button"
+                        onClick={() => setPoDistributorFilter(dist.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-600/20'
+                            : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
+                        }`}
+                      >
+                        <span className="font-mono text-[11px] opacity-80">{dist.code}</span>
+                        <span>{dist.name}</span>
+                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                          isSelected ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-800'
+                        }`}>
+                          {branchPOCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Secondary Filters Bar: Status Dropdown & Search Query */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1 border-t border-slate-100">
+                {/* Search Input */}
+                <div className="sm:col-span-7 relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={poSearchQuery}
+                    onChange={e => setPoSearchQuery(e.target.value)}
+                    placeholder="Search PO #, branch name, notes, or products..."
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
+                  />
+                  {poSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setPoSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Status Filter */}
+                <div className="sm:col-span-5 flex items-center gap-2">
+                  <div className="relative w-full">
+                    <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={poStatusFilter}
+                      onChange={e => setPoStatusFilter(e.target.value)}
+                      className="w-full pl-8 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-500 focus:bg-white transition appearance-none cursor-pointer"
+                    >
+                      <option value="ALL">All Statuses ({distributorPOs.length})</option>
+                      <option value="SUBMITTED">
+                        ⏳ Awaiting Fulfillment ({distributorPOs.filter(p => p.status === 'SUBMITTED').length})
+                      </option>
+                      <option value="DISPATCHED">
+                        🚚 Dispatched (In Transit) ({distributorPOs.filter(p => p.status === 'DISPATCHED').length})
+                      </option>
+                      <option value="RECEIVED">
+                        ✅ Received by Branch ({distributorPOs.filter(p => p.status === 'RECEIVED').length})
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* POs Table */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">PO Number</th>
+                      <th className="py-3 px-4">Distributor Branch</th>
+                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Requested Items</th>
+                      <th className="py-3 px-4 text-right">PO Total Value</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4 text-right">Fulfillment Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {filteredDistributorPOs.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-12 text-center">
+                          <div className="max-w-xs mx-auto space-y-2">
+                            <ShoppingCart className="w-8 h-8 text-slate-300 mx-auto" />
+                            <p className="text-xs font-bold text-slate-600">
+                              {distributorPOs.length === 0
+                                ? 'No purchase orders received from branches yet.'
+                                : 'No purchase orders match your filter criteria.'}
+                            </p>
+                            {distributorPOs.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPoDistributorFilter('ALL');
+                                  setPoStatusFilter('ALL');
+                                  setPoSearchQuery('');
+                                }}
+                                className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
+                              >
+                                Clear all filters
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredDistributorPOs.map(po => {
+                        const totalUnits = po.items.reduce((acc, i) => acc + i.quantity, 0);
+                        const isSubmitted = po.status === 'SUBMITTED';
+                        const isDispatched = po.status === 'DISPATCHED';
+                        const isReceived = po.status === 'RECEIVED';
+
+                        return (
+                          <tr key={po.id} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                              {po.poNumber}
+                              {po.notes && <div className="text-[10px] text-slate-400 truncate max-w-xs">{po.notes}</div>}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-bold text-slate-900">{po.distributor?.name || 'Branch'}</span>
+                              <span className="font-mono text-slate-400 ml-1.5 text-[11px]">({po.distributor?.code})</span>
+                              <div className="text-[11px] text-slate-400">{po.distributor?.city}</div>
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-500 font-mono">
+                              {new Date(po.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-semibold text-slate-900">{totalUnits} units</span> ({po.items.length} SKUs)
+                              <div className="text-[11px] text-slate-400 truncate max-w-sm">
+                                {po.items.map(it => `${it.product?.name || 'Item'} (${it.quantity})`).join(', ')}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-black text-slate-900 font-mono">
+                              {formatMoney(po.totalAmount)}
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              {isReceived ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Received by Branch
+                                </span>
+                              ) : isDispatched ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                  Dispatched (In Transit)
+                                </span>
+                              ) : isSubmitted ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
+                                  Awaiting Fulfillment
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                                  {po.status}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              {isSubmitted ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedPOForDispatch(po);
+                                    setPoDispatchNotes(`Fulfilling ${po.poNumber}`);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>Fulfill & Dispatch</span>
+                                </button>
+                              ) : isDispatched ? (
+                                <span className="text-[11px] text-blue-600 font-medium">In Transit to Branch</span>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">Fulfilled</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* TAB 5: DISTRIBUTOR PERFORMANCE ANALYTICS & LEADERBOARD */}
         {/* ======================================================== */}
         {activeTab === 'PERFORMANCE' && (
-          <DistributorPerformance />
+          <div className="space-y-6 animate-in fade-in">
+            {/* Minimal Sub-View Selector */}
+            <div className="flex items-center justify-between bg-white border border-slate-200/90 p-2 rounded-2xl shadow-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPerformanceSubView('LEADERBOARD')}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    performanceSubView === 'LEADERBOARD'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>Branch Ranking & Comparison</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPerformanceSubView('FLEET_ANALYTICS')}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    performanceSubView === 'FLEET_ANALYTICS'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span>Territory & Fleet Deep-Dive</span>
+                </button>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 font-medium px-2">
+                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                <span>8-Distributor Multi-Tenant Network</span>
+              </div>
+            </div>
+
+            {/* View 1: Ultra-Clean Comparative Leaderboard */}
+            {performanceSubView === 'LEADERBOARD' && (
+              <DistributorComparativeLeaderboard
+                onViewDistributorPOs={(distId) => {
+                  setPoDistributorFilter(distId);
+                  setActiveTab('DISTRIBUTOR_POS');
+                }}
+                onEditDistributor={(distId) => {
+                  const dist = distributors.find(d => d.id === distId);
+                  if (dist) handleOpenEditDistributor(dist);
+                }}
+              />
+            )}
+
+            {/* View 2: Territory & Fleet Analytics Deep-Dive */}
+            {performanceSubView === 'FLEET_ANALYTICS' && (
+              <DistributorPerformance />
+            )}
+          </div>
         )}
       </main>
 
@@ -1056,6 +1791,469 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             </form>
           </div>
         </div>
+      )}
+      {/* 5. ADD DISTRIBUTOR BRANCH MODAL (MAX 8 ENFORCED) */}
+      {showAddDistributorModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Onboard Distributor Branch</h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Branch {distributors.length + 1} of 8 Authorized Slots
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddDistributorModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDistributorSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Branch Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newDistForm.name}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g. Kandy Central Distribution"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Branch Manager / Contact
+                  </label>
+                  <input
+                    type="text"
+                    value={newDistForm.contactPerson}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, contactPerson: e.target.value }))}
+                    placeholder="e.g. Sunimal Weerasinghe"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Contact Phone <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={newDistForm.phone}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, phone: e.target.value }))}
+                    placeholder="+94 77 123 4567"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">City / Region</label>
+                  <input
+                    type="text"
+                    value={newDistForm.city}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, city: e.target.value }))}
+                    placeholder="e.g. Kandy"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={newDistForm.email}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="kandy@distributor.lk"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none"
+                  />
+                </div>
+
+                <div className="col-span-2">
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">Warehouse Address</label>
+                  <input
+                    type="text"
+                    value={newDistForm.address}
+                    onChange={e => setNewDistForm(prev => ({ ...prev, address: e.target.value }))}
+                    placeholder="e.g. 45, Temple Road, Kandy"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Dedicated Branch Admin Login Setup */}
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">
+                  Branch Portal Login Credentials
+                </span>
+                <p className="text-[11px] text-slate-500">
+                  This user will log in via the single portal URL to manage this branch's inventory and purchase orders.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Username</label>
+                    <input
+                      type="text"
+                      value={newDistForm.adminUsername}
+                      onChange={e => setNewDistForm(prev => ({ ...prev, adminUsername: e.target.value }))}
+                      placeholder="e.g. dist_kandy"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-mono text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Password</label>
+                    <input
+                      type="password"
+                      value={newDistForm.adminPassword}
+                      onChange={e => setNewDistForm(prev => ({ ...prev, adminPassword: e.target.value }))}
+                      placeholder="••••••••"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-mono text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={submittingDistributor}
+                  className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {submittingDistributor ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Provisioning Branch...</span>
+                    </>
+                  ) : (
+                    <span>Create & Activate Distributor Branch</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 5.1 EDIT DISTRIBUTOR BRANCH MODAL (ULTRA NEAT & CLEAN) */}
+      {editingDistributor && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-mono font-black text-xs shadow-xs">
+                  {editingDistributor.code}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Edit Branch Profile</h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Update contact, location, and branch status
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDistributor(null)}
+                className="w-8 h-8 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleUpdateDistributorSubmit} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Branch Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editDistForm.name}
+                  onChange={e => setEditDistForm(prev => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g. Colombo Central Distribution"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 font-medium text-slate-900 transition"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Branch Manager / Contact
+                  </label>
+                  <input
+                    type="text"
+                    value={editDistForm.contactPerson}
+                    onChange={e => setEditDistForm(prev => ({ ...prev, contactPerson: e.target.value }))}
+                    placeholder="e.g. Sunil Weerasinghe"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Contact Phone <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={editDistForm.phone}
+                    onChange={e => setEditDistForm(prev => ({ ...prev, phone: e.target.value }))}
+                    placeholder="+94 77 555 1234"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 font-mono text-slate-900 transition"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    City / Region
+                  </label>
+                  <input
+                    type="text"
+                    value={editDistForm.city}
+                    onChange={e => setEditDistForm(prev => ({ ...prev, city: e.target.value }))}
+                    placeholder="e.g. Colombo"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={editDistForm.email}
+                    onChange={e => setEditDistForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="colombo@distributor.lk"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Warehouse Address
+                </label>
+                <input
+                  type="text"
+                  value={editDistForm.address}
+                  onChange={e => setEditDistForm(prev => ({ ...prev, address: e.target.value }))}
+                  placeholder="e.g. 88, High Level Road, Nugegoda"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 transition"
+                />
+              </div>
+
+              {/* Branch Portal Login Credentials */}
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+                    Branch Portal Credentials
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                      Username
+                    </label>
+                    <input
+                      type="text"
+                      value={editDistForm.adminUsername}
+                      onChange={e => setEditDistForm(prev => ({ ...prev, adminUsername: e.target.value }))}
+                      placeholder="e.g. distributor1"
+                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showEditPassword ? 'text' : 'password'}
+                        value={editDistForm.adminPassword}
+                        onChange={e => setEditDistForm(prev => ({ ...prev, adminPassword: e.target.value }))}
+                        placeholder="Leave blank to keep current"
+                        className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-white border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditPassword(prev => !prev)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer p-0.5 transition"
+                        title={showEditPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showEditPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Status Switch */}
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold text-slate-800 block">Branch Operating Status</span>
+                  <span className="text-[10px] text-slate-500 block">Enable or pause branch operations</span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editDistForm.isActive}
+                    onChange={e => setEditDistForm(prev => ({ ...prev, isActive: e.target.checked }))}
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+              </div>
+
+              {/* Actions */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingDistributor(null)}
+                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingEditDistributor}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingEditDistributor ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <span>Save Changes</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 6. DISPATCH PO MODAL */}
+      {selectedPOForDispatch && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+                  <Send className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Fulfill & Dispatch Stock</h3>
+                  <p className="text-[11px] text-slate-500 font-mono">
+                    {selectedPOForDispatch.poNumber} • {selectedPOForDispatch.distributor?.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPOForDispatch(null)}
+                className="w-8 h-8 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs overflow-y-auto">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <p className="text-slate-600">
+                  Confirming this dispatch will deduct quantities from Central Warehouse stock, mark the PO as <span className="font-bold text-slate-900">DISPATCHED</span>, and generate an in-transit delivery note for <span className="font-bold text-slate-900">{selectedPOForDispatch.distributor?.name}</span>.
+                </p>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">
+                  Items to Dispatch
+                </h4>
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">Product</th>
+                        <th className="py-2 px-3 text-right">Quantity</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {selectedPOForDispatch.items.map(it => (
+                        <tr key={it.id}>
+                          <td className="py-2 px-3">
+                            <span className="font-semibold text-slate-900">{it.product?.name || 'Product'}</span>
+                            <span className="font-mono text-slate-400 ml-2 text-[10px]">({it.product?.sku})</span>
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold font-mono text-slate-900">
+                            {it.quantity} units
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Dispatch Cargo Notes / Tracking Slip
+                </label>
+                <textarea
+                  rows={2}
+                  value={poDispatchNotes}
+                  onChange={e => setPoDispatchNotes(e.target.value)}
+                  placeholder="e.g. Dispatched via Logistics Truck WP-LH-4412..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPOForDispatch(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDispatchPOSubmit}
+                  disabled={submittingPODispatch}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-md transition disabled:opacity-50 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{submittingPODispatch ? 'Dispatching...' : 'Confirm & Dispatch Shipment'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 7. ITEMIZED BRANCH STOCK BREAKDOWN POPUP */}
+      {selectedStockDistributor && (
+        <BranchStockBreakdownModal
+          distributor={selectedStockDistributor}
+          onClose={() => setSelectedStockDistributor(null)}
+        />
       )}
     </div>
   );

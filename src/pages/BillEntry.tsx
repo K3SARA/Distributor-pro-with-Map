@@ -18,20 +18,26 @@ import {
   Loader2,
   Tag,
   Clock,
-  X
+  X,
+  Zap
 } from 'lucide-react';
-import { Lorry, Customer, Order, Product, ReturnableProduct, PreOrder } from '../types';
+import { Lorry, Customer, Order, Product, ReturnableProduct, PreOrder, ProductPriceTier } from '../types';
 import { LorryService, CustomerService, OrderService, ProductService, PreOrderService } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { CustomerModal } from '../components/CustomerModal';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { CreditRiskBadge, CustomerAgingCard } from '../components/CreditRiskBadge';
 import { AdminPasscodeModal } from '../components/AdminPasscodeModal';
+import { resolveTierUnitPrice } from '../utils/pricing';
 
 interface BillItemRow {
   productId: string;
   quantity: number;
   freeQuantity: number;
+  unitPrice?: number;
+  isManualPrice?: boolean;
+  isTierPrice?: boolean;
+  activeTierMinQty?: number;
   discountType?: '%' | 'Rs';
   discountPercent?: number;
   discountAmount?: number;
@@ -382,6 +388,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
     freeStock: number;
     freeRatioBuy?: number;
     freeRatioGet?: number;
+    priceTiers?: ProductPriceTier[];
   }
 
   const availableItems: AvailableItem[] = billMode === 'LORRY'
@@ -394,7 +401,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
         stock: s.quantity,
         freeStock: s.freeQuantity || 0,
         freeRatioBuy: s.product.freeRatioBuy,
-        freeRatioGet: s.product.freeRatioGet
+        freeRatioGet: s.product.freeRatioGet,
+        priceTiers: s.product.priceTiers
       }))
     : warehouseProducts
         .filter(p => p.currentStock > 0 || (p.freeStock && p.freeStock > 0))
@@ -407,7 +415,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
           stock: p.currentStock,
           freeStock: p.freeStock || 0,
           freeRatioBuy: p.freeRatioBuy,
-          freeRatioGet: p.freeRatioGet
+          freeRatioGet: p.freeRatioGet,
+          priceTiers: p.priceTiers
         }));
 
   const addItemRow = () => {
@@ -422,7 +431,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
     const updated = [...billItems];
     const currentRow = { ...updated[index], [field]: value };
 
-    // Auto-calculate free issues if trade scheme exists and productId or quantity changed
+    // Auto-calculate free issues and volume tiered pricing if productId or quantity changed
     if (field === 'productId' || field === 'quantity') {
       const targetProdId = field === 'productId' ? value : currentRow.productId;
       const itemInfo = availableItems.find(s => s.productId === targetProdId);
@@ -434,6 +443,29 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
       } else if (field === 'productId') {
         currentRow.freeQuantity = 0;
       }
+
+      if (itemInfo) {
+        const resolved = resolveTierUnitPrice(
+          { unitPrice: itemInfo.unitPrice, priceTiers: itemInfo.priceTiers },
+          currentRow.quantity,
+          {
+            manualPrice: currentRow.unitPrice,
+            isManual: currentRow.isManualPrice && field !== 'quantity'
+          }
+        );
+        currentRow.unitPrice = resolved.unitPrice;
+        currentRow.isTierPrice = resolved.isTierPrice;
+        currentRow.activeTierMinQty = resolved.activeTier?.minQty;
+        if (field === 'quantity') {
+          currentRow.isManualPrice = false;
+        }
+      }
+    }
+
+    if (field === 'unitPrice') {
+      currentRow.isManualPrice = true;
+      currentRow.isTierPrice = false;
+      currentRow.activeTierMinQty = undefined;
     }
 
     updated[index] = currentRow;
@@ -532,7 +564,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
   // Calculate bill totals
   const calculateItemDiscount = (item: BillItemRow) => {
     const itemInfo = availableItems.find(s => s.productId === item.productId);
-    const price = itemInfo ? itemInfo.unitPrice : 0;
+    const price = item.unitPrice !== undefined ? item.unitPrice : (itemInfo ? itemInfo.unitPrice : 0);
     const itemGross = price * (item.quantity || 0);
     if (itemGross <= 0) return 0;
     if (item.discountType === 'Rs') {
@@ -545,7 +577,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
   const calculateSubtotal = () => {
     return billItems.reduce((acc, item) => {
       const itemInfo = availableItems.find(s => s.productId === item.productId);
-      const price = itemInfo ? itemInfo.unitPrice : 0;
+      const price = item.unitPrice !== undefined ? item.unitPrice : (itemInfo ? itemInfo.unitPrice : 0);
       return acc + (price * (item.quantity || 0));
     }, 0);
   };
@@ -661,7 +693,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
       const formattedItemsPayload = validItems.map(i => {
         const itemInfo = availableItems.find(s => s.productId === i.productId);
-        const price = itemInfo ? itemInfo.unitPrice : 0;
+        const price = i.unitPrice !== undefined ? i.unitPrice : (itemInfo ? itemInfo.unitPrice : 0);
         const itemGross = price * (i.quantity || 0);
         let itemDiscAmount = 0;
         let itemDiscPercent = 0;

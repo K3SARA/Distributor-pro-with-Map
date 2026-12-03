@@ -15,10 +15,11 @@ import {
   MapPin,
   X,
   Wallet,
+  Lock,
   MoreHorizontal
 } from 'lucide-react';
 import { SupplierService, PurchaseOrderService, ProductService } from '../services/api';
-import { Supplier, PurchaseOrder, Product } from '../types';
+import { Supplier, PurchaseOrder, Product, User } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 
 interface InboundItemRow {
@@ -68,6 +69,17 @@ const TileTooltip: React.FC<{
 
 export const Suppliers: React.FC = () => {
   const { formatMoney } = useCurrency();
+
+  // Current logged in user context
+  const currentUser: User | null = (() => {
+    try {
+      const s = localStorage.getItem('distributor_auth_user');
+      return s ? JSON.parse(s) : null;
+    } catch {
+      return null;
+    }
+  })();
+  const isDistributor = currentUser?.role === 'DISTRIBUTOR';
 
   // Active view: 'SUPPLIERS' or 'INBOUND_GRN'
   const [activeTab, setActiveTab] = useState<'SUPPLIERS' | 'INBOUND_GRN'>('SUPPLIERS');
@@ -434,13 +446,21 @@ export const Suppliers: React.FC = () => {
             <Package className="w-4 h-4" />
             <span>+ Receive Inbound Stock (GRN)</span>
           </button>
-          <button
-            onClick={() => handleOpenSupplierModal()}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#0071E3] hover:bg-blue-600 text-white font-semibold rounded-2xl shadow-sm transition text-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Register Supplier</span>
-          </button>
+          
+          {isDistributor || suppliers.length >= 1 ? (
+            <div className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 border border-slate-200/90 text-slate-700 rounded-2xl text-xs font-semibold shadow-xs">
+              <Lock className="w-3.5 h-3.5 text-slate-500" />
+              <span>Principal Locked: Wasthra Ceylon</span>
+            </div>
+          ) : (
+            <button
+              onClick={() => handleOpenSupplierModal()}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#0071E3] hover:bg-blue-600 text-white font-semibold rounded-2xl shadow-sm transition text-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Register Supplier</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -710,13 +730,22 @@ export const Suppliers: React.FC = () => {
                       <Edit3 className="w-4 h-4" />
                     </button>
 
-                    <button
-                      onClick={() => handleDeleteSupplier(supplier.id, supplier.name)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
-                      title="Delete Supplier"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {supplier.name.toLowerCase().includes('wasthra') || isDistributor ? (
+                      <span
+                        className="p-2 text-slate-400 cursor-not-allowed"
+                        title="Wasthra Ceylon is the permanent locked principal supplier and cannot be deleted."
+                      >
+                        <Lock className="w-4 h-4 text-slate-400" />
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => handleDeleteSupplier(supplier.id, supplier.name)}
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                        title="Delete Supplier"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
