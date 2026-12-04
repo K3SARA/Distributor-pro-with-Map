@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, Search, Plus, Minus, Check, ListChecks, LogOut, Loader2, ChevronRight, X, Gift
+  ArrowLeft, Search, Plus, Minus, Check, ListChecks, LogOut, Loader2, ChevronRight, X, Gift, UserPlus
 } from 'lucide-react';
 import { Customer, Lorry, PaymentMethod, PreOrder, Product, StockAvailability, StockShortfall, User } from '../types';
 import { CustomerService, LorryService, PreOrderService, ProductService } from '../services/api';
 import { resolveTierUnitPrice } from '../utils/pricing';
 import { QtyStepper } from '../components/QtyStepper';
+import { CustomerModal } from '../components/CustomerModal';
 import { useCurrency } from '../context/CurrencyContext';
 import { BRAND } from '../config/brand';
 
@@ -46,6 +47,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
 
   const [view, setView] = useState<View>('customers');
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [lorry, setLorry] = useState<Lorry | null>(null);
   const [availability, setAvailability] = useState<Map<string, StockAvailability>>(new Map());
@@ -290,6 +292,10 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
             <input value={customerSearch} onChange={e => setCustomerSearch(e.target.value)}
               placeholder="Search customers" className="flex-1 bg-transparent outline-none text-sm" />
           </label>
+          <button type="button" onClick={() => setAddingCustomer(true)}
+            className="w-full h-12 rounded-2xl border border-dashed border-[#0E5530]/40 bg-[#EAF4EE] text-[#0E5530] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.99]">
+            <UserPlus className="w-4 h-4" /> New customer
+          </button>
           <div className="bg-white rounded-3xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
             {customerList.length === 0 && <div className="p-6 text-center text-sm text-slate-400">No customers found</div>}
             {customerList.map(c => (
@@ -304,6 +310,21 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
             ))}
           </div>
         </main>
+        <CustomerModal
+          customer={null}
+          isOpen={addingCustomer}
+          onClose={() => setAddingCustomer(false)}
+          defaultRouteId={lorry?.routeId || undefined}
+          onSaved={async newCust => {
+            setAddingCustomer(false);
+            if (!newCust?.id) return;
+            // Go straight to items for the new customer; refresh the list in the background.
+            setCustomers(prev => [newCust, ...prev.filter(c => c.id !== newCust.id)]);
+            setCustomerSearch('');
+            startOrder(newCust);
+            CustomerService.getAll().then(setCustomers).catch(() => {});
+          }}
+        />
       </div>
     );
   }
