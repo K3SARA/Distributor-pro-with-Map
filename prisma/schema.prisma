@@ -345,10 +345,22 @@ model PreOrder {
   lorryId          String?
   lorry            Lorry?         @relation(fields: [lorryId], references: [id])
   userId           String?        // Rep or Office user
-  status           String         @default("PENDING") // PENDING, FULFILLED, CANCELLED
+  // WISHLIST rows (old out-of-stock bookings): PENDING, FULFILLED, CANCELLED. Read-only now.
+  // RESERVATION rows (pre-order selling): PENDING (stock reserved) -> LOADED (on lorry)
+  //   -> CONFIRMED (sale created) | REJECTED (nothing delivered); or CANCELLED before loading.
+  status           String         @default("PENDING")
+  mode             String         @default("WISHLIST") // WISHLIST | RESERVATION
   source           String         @default("REP") // "REP" (Rep Billing) | "OFFICE" (Office Bill Entry)
   notes            String?
-  fulfilledOrderId String?        // Linked Sales Bill ID once fulfilled
+  distributorId    String?
+  paymentMethod    String?        // CASH | CREDIT | CHEQUE noted by the rep; confirmed by the office
+  loadingId        String?        // Loading sheet the goods went out on
+  orderId          String?        @unique // Sales bill created at confirmation
+  loadedAt         DateTime?
+  confirmedAt      DateTime?
+  confirmedById    String?
+  rejectReason     String?
+  fulfilledOrderId String?        // WISHLIST only: linked sales bill once fulfilled
   fulfilledAt      DateTime?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -357,6 +369,8 @@ model PreOrder {
 
   @@index([customerId, status])
   @@index([status])
+  @@index([mode, status, lorryId])
+  @@index([loadingId])
 }
 
 model PreOrderItem {
@@ -365,10 +379,16 @@ model PreOrderItem {
   preOrder   PreOrder @relation(fields: [preOrderId], references: [id], onDelete: Cascade)
   productId  String
   product    Product  @relation(fields: [productId], references: [id])
-  quantity   Int      // Pre-ordered quantity
-  unitPrice  Float
-  lineTotal  Float
-  createdAt  DateTime @default(now())
+  quantity          Int      // Pre-ordered quantity
+  freeQuantity      Int      @default(0) // Free-issue quantity
+  unitPrice         Float    // Price fixed when the order was taken
+  lineTotal         Float
+  loadedQty         Int      @default(0)
+  loadedFreeQty     Int      @default(0)
+  deliveredQty      Int?     // Set at confirmation
+  deliveredFreeQty  Int?
+  returnDisposition String?  // WAREHOUSE | LORRY: where undelivered goods went
+  createdAt         DateTime @default(now())
 
   @@index([preOrderId])
   @@index([productId])
@@ -795,6 +815,7 @@ model Distributor {
   email         String?
   address       String?
   city          String   @default("Colombo")
+  salesMethod   String?  // ON_DELIVERY | PRE_ORDER; null = system default (settings.defaultSalesMethod)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

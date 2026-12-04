@@ -6,7 +6,7 @@
  * 3. Fallback to System Print Spooler / Android Bluetooth Print Services (RawBT, Bluetooth Print)
  */
 
-import { Order, SystemSettings, CustomerPayment } from '../types';
+import { Order, SystemSettings, CustomerPayment, PreOrderSummary } from '../types';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { BRAND } from '../config/brand';
 
@@ -556,6 +556,53 @@ export function build80mmEscPosBillsSummary(
   addBytes(COMMANDS.PAPER_FEED_5);
   addBytes(COMMANDS.PARTIAL_CUT);
 
+  return new Uint8Array(chunks);
+}
+
+/**
+ * Build ESC/POS bytes for the pre-order loading list (one lorry, item-wise totals).
+ */
+export function build80mmEscPosLoadingList(summary: PreOrderSummary, settings?: SystemSettings | null): Uint8Array {
+  const chunks: number[] = [];
+  const addBytes = (bytes: number[]) => { for (const b of bytes) chunks.push(b); };
+  const addText = (text: string) => { const e = encodeText(text); for (let i = 0; i < e.length; i++) chunks.push(e[i]); };
+  const addLine = (text = '') => { addText(text); addBytes(COMMANDS.LINE_FEED); };
+
+  addBytes(COMMANDS.INIT);
+  addBytes(COMMANDS.ALIGN_CENTER);
+  addBytes(COMMANDS.BOLD_ON);
+  addLine(settings?.companyName || BRAND.legalName);
+  addBytes(COMMANDS.BOLD_OFF);
+  addBytes(COMMANDS.DOUBLE_HEIGHT);
+  addLine('LOADING LIST');
+  addBytes(COMMANDS.NORMAL_SIZE);
+  addLine(`${summary.vehicleNumber || 'Lorry'}${summary.driverName ? ' - ' + summary.driverName : ''}`);
+  addLine(new Date().toLocaleString());
+  addBytes(COMMANDS.ALIGN_LEFT);
+  addLine(dividerLine('='));
+  addBytes(COMMANDS.BOLD_ON);
+  addLine(padTwoColumns('Item', ' Qty  Free'));
+  addBytes(COMMANDS.BOLD_OFF);
+  addLine(dividerLine('-'));
+  for (const item of summary.items) {
+    const cols = `${String(item.quantity).padStart(4)} ${(item.freeQuantity ? String(item.freeQuantity) : '-').padStart(5)}`;
+    const room = RECEIPT_WIDTH - cols.length - 1;
+    const name = item.name.length > room ? item.name.slice(0, room - 1) + '.' : item.name;
+    addLine(padTwoColumns(name, cols));
+  }
+  addLine(dividerLine('-'));
+  addBytes(COMMANDS.BOLD_ON);
+  addLine(padTwoColumns(`${summary.items.length} items`, `${summary.units} units`));
+  addBytes(COMMANDS.BOLD_OFF);
+  addLine(padTwoColumns('Bills', String(summary.bills)));
+  addLine(padTwoColumns('Value', `Rs ${summary.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`));
+  addLine(dividerLine('='));
+  addLine('');
+  addLine('Loaded by:  ......................');
+  addLine('');
+  addLine('Checked by: ......................');
+  addBytes(COMMANDS.PAPER_FEED_5);
+  addBytes(COMMANDS.PARTIAL_CUT);
   return new Uint8Array(chunks);
 }
 

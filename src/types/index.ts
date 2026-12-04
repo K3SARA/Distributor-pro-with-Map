@@ -282,32 +282,112 @@ export interface PreOrderItem {
   productId: string;
   product: Product;
   quantity: number;
+  freeQuantity: number;
   unitPrice: number;
   lineTotal: number;
+  loadedQty: number;
+  loadedFreeQty: number;
+  deliveredQty?: number | null;
+  deliveredFreeQty?: number | null;
+  returnDisposition?: 'WAREHOUSE' | 'LORRY' | null;
   createdAt: string;
 }
+
+/** WAITING (reserved) -> LOADED (on lorry) -> CONFIRMED (delivered, sale made) | REJECTED; or CANCELLED. */
+export type PreOrderStatus = 'PENDING' | 'LOADED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'FULFILLED';
+export type PaymentMethod = 'CASH' | 'CREDIT' | 'CHEQUE';
+export type SalesMethod = 'ON_DELIVERY' | 'PRE_ORDER';
 
 export interface PreOrder {
   id: string;
   preOrderNumber: string;
+  mode: 'WISHLIST' | 'RESERVATION';
   customerId: string;
   customer: Customer;
   lorryId?: string | null;
   lorry?: Lorry | null;
   userId?: string | null;
-  status: 'PENDING' | 'FULFILLED' | 'CANCELLED';
+  repName?: string | null;
+  status: PreOrderStatus;
   source: 'REP' | 'OFFICE';
+  paymentMethod?: PaymentMethod | null;
   notes?: string | null;
-  fulfilledOrderId?: string | null;
-  fulfilledAt?: string | null;
+  orderId?: string | null;
+  loadedAt?: string | null;
+  confirmedAt?: string | null;
+  rejectReason?: string | null;
   createdAt: string;
   updatedAt: string;
   items: PreOrderItem[];
-  
-  // Computed helpers for UI
-  totalItemsCount?: number;
-  totalEstimatedValue?: number;
-  hasAvailableStock?: boolean;
+
+  // Totals added by the server
+  itemCount: number;
+  totalUnits: number;
+  subtotal: number;
+  discountPercentage: number;
+  estimatedTotal: number;
+}
+
+export interface StockAvailability {
+  productId: string;
+  left: number;
+  freeLeft: number;
+  reserved: number;
+  reservedFree: number;
+}
+
+export interface StockShortfall {
+  productId: string;
+  name: string;
+  unit: string;
+  requested: number;
+  requestedFree: number;
+  available: number;
+  availableFree: number;
+}
+
+export interface PreOrderLorryOverview {
+  lorryId: string | null;
+  vehicleNumber: string;
+  driverName?: string | null;
+  waitingBills: number;
+  waitingUnits: number;
+  waitingValue: number;
+  loadedBills: number;
+  loadedValue: number;
+}
+
+export interface PreOrderOverview {
+  waiting: number;
+  toLoadLorries: number;
+  toConfirm: number;
+  lorries: PreOrderLorryOverview[];
+}
+
+export interface PreOrderSummaryItem {
+  productId: string;
+  name: string;
+  sku: string;
+  unit: string;
+  quantity: number;
+  freeQuantity: number;
+  bills: number;
+  value: number;
+  inStock: number;
+  freeInStock: number;
+  short: number;
+  shortFree: number;
+}
+
+export interface PreOrderSummary {
+  lorryId: string;
+  vehicleNumber: string | null;
+  driverName: string | null;
+  bills: number;
+  preOrderIds: string[];
+  units: number;
+  value: number;
+  items: PreOrderSummaryItem[];
 }
 
 export interface ReturnableProduct {
@@ -430,6 +510,8 @@ export interface RepLiveStatus {
 }
 
 export interface SystemSettings {
+  /** How reps without a distributor setting sell. */
+  defaultSalesMethod?: SalesMethod;
   companyName: string;
   tagline: string;
   phone: string;
@@ -1265,6 +1347,8 @@ export interface Distributor {
   userCount?: number;
   pendingPOCount?: number;
   users?: User[];
+  /** ON_DELIVERY or PRE_ORDER; null follows the system default. */
+  salesMethod?: SalesMethod | null;
 }
 
 export interface DistributorMetrics {

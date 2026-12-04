@@ -26,6 +26,7 @@ import { LorryService, RouteService, SettingsService, BackupService, AuthService
 import { Lorry, Route, SystemSettings, User } from '../types';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
 import { BRAND } from '../config/brand';
+import { SellingMethodToggle } from '../components/SellingMethodToggle';
 
 export const Settings: React.FC = () => {
   const { currency, setCurrency } = useCurrency();
@@ -889,6 +890,14 @@ export const Settings: React.FC = () => {
           </div>
 
           <div className="space-y-4">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3">
+              <SellingMethodToggle
+                label="Default selling method (distributors can override)"
+                value={settings.defaultSalesMethod || 'ON_DELIVERY'}
+                onChange={m => setSettings({ ...settings, defaultSalesMethod: m })}
+              />
+            </div>
+
             <div>
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Printed Invoice Footer Remarks / Disclaimer

@@ -96,6 +96,21 @@
     box-shadow: none !important;
   }
 
+  /* Print only one block: add class "print-isolate" to <body> and id "print-isolate-target" to the block. */
+  body.print-isolate * {
+    visibility: hidden !important;
+  }
+  body.print-isolate #print-isolate-target,
+  body.print-isolate #print-isolate-target * {
+    visibility: visible !important;
+  }
+  body.print-isolate #print-isolate-target {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+  }
+
   /* 80mm Thermal Receipt Container */
   .receipt-80mm {
     width: 72mm !important;

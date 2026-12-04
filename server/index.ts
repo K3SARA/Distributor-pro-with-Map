@@ -4,9 +4,13 @@ import cors from 'cors';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { loadSettings, getSettings, saveSettings, SUPPLIER_BRAND, rebrandLegacyCompanyDetails } from './appSettings';
 import { nextDocumentNumber, ensureNumberingTable, NUMBERS } from './numbering';
+import { StockShortfallError, lockAndCheckAvailability, normalizeLines, reservedByProduct, availabilityList } from './stock';
+import { loadLorryInTx, unloadLorryInTx } from './lorryOps';
+import { registerPreOrderRoutes } from './preOrders';
 import {
   requireAuth,
   hashPassword,
@@ -49,6 +53,9 @@ app.use(requireAuth);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
+// Pre-order selling (take -> load -> confirm)
+registerPreOrderRoutes(app, { createLorryBillInTx, sendStockError });
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -229,6 +236,14 @@ async function verifyAdminCreditPasscode(passcode: string | undefined): Promise<
   }
 
   return { authorized: false };
+}
+
+/** Stock shortfalls answer 409 with every short line, so screens can show them inline; other errors 400. */
+function sendStockError(res: Response, error: any) {
+  if (error instanceof StockShortfallError) {
+    return res.status(409).json({ error: error.message, shortfalls: error.shortfalls, reservedOnly: error.reservedOnly });
+  }
+  return res.status(400).json({ error: error?.message || String(error) });
 }
 
 // Auto-generate unique Employee sequence numbers (EMP-001, EMP-002...)
@@ -2975,7 +2990,19 @@ app.post('/api/products/:id/stock-adjust', async (req: Request, res: Response) =
         }
       });
 
-      return product;
+      // Allowed (it records what is physically there), but say so when waiting pre-orders
+      // now promise more than the warehouse holds.
+      const reserved = (await reservedByProduct(tx, [id])).get(id);
+      let reservationWarning: string | null = null;
+      if (reserved && parsedQty < 0) {
+        const shortReg = Math.max(0, reserved.quantity - product.currentStock);
+        const shortFree = Math.max(0, reserved.freeQuantity - product.freeStock);
+        if (shortReg > 0 || shortFree > 0) {
+          reservationWarning = `Waiting pre-orders need ${shortReg > 0 ? `${shortReg} more ${product.unit}` : `${shortFree} more free ${product.unit}`} of "${product.name}" than the warehouse now holds.`;
+        }
+      }
+
+      return { ...product, reservationWarning };
     });
 
     res.json(updatedProduct);
@@ -4319,146 +4346,27 @@ app.get('/api/map/fleet', async (req: Request, res: Response) => {
 // Warehouse stock is reduced immediately.
 app.post('/api/lorries/:id/load', async (req: Request, res: Response) => {
   const { id: lorryId } = req.params;
-  const { items, notes } = req.body;
-  // items: [{ productId: string, quantity: number }]
+  const { items, notes, adminOverridePasscode } = req.body;
+  // items: [{ productId: string, quantity: number, freeQuantity?: number }]
 
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'At least one item is required for morning lorry loading.' });
   }
 
   try {
-    const loadingSession = await prisma.$transaction(async (tx) => {
-      const lorry = await tx.lorry.findUniqueOrThrow({
-        where: { id: lorryId },
-        include: { route: true }
-      });
-
-      // Generate Loading Number (e.g. LOAD-20261030-001)
-      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const loadingNumber = await nextDocumentNumber(tx, NUMBERS.loading(todayStr));
-
-      // Check warehouse stock availability
-      for (const item of items) {
-        const qty = parseInt(item.quantity, 10) || 0;
-        const freeQty = parseInt(item.freeQuantity, 10) || 0;
-        if (qty <= 0 && freeQty <= 0) continue;
-
-        const product = await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
-        if (qty > 0 && product.currentStock < qty) {
-          throw new Error(`Insufficient warehouse regular stock for "${product.name}". Available: ${product.currentStock} ${product.unit}, requested: ${qty}`);
-        }
-        if (freeQty > 0 && product.freeStock < freeQty) {
-          throw new Error(`Insufficient warehouse free issue stock for "${product.name}". Available: ${product.freeStock} ${product.unit}, requested: ${freeQty}`);
-        }
-      }
-
-      // Create LorryLoading sheet
-      const newLoading = await tx.lorryLoading.create({
-        data: {
-          loadingNumber,
-          lorryId,
-          routeId: lorry.routeId,
-          status: 'LOADED',
-          notes: notes?.trim() || `Morning dispatch for route ${lorry.route?.name || 'Assigned Route'}`
-        }
-      });
-
-      let totalLoadedUnits = 0;
-
-      // Transfer stock from warehouse to lorry
-      for (const item of items) {
-        const qty = parseInt(item.quantity, 10) || 0;
-        const freeQty = parseInt(item.freeQuantity, 10) || 0;
-        if (qty <= 0 && freeQty <= 0) continue;
-
-        totalLoadedUnits += (qty + freeQty);
-
-        // 1. Deduct Warehouse Stock
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            currentStock: qty > 0 ? { decrement: qty } : undefined,
-            freeStock: freeQty > 0 ? { decrement: freeQty } : undefined
-          }
-        });
-
-        // 2. Record Warehouse Outward Movement
-        if (qty > 0) {
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              type: 'LORRY_LOAD',
-              quantity: -qty,
-              isFreeIssue: false,
-              referenceId: loadingNumber,
-              notes: `Loaded into Lorry ${lorry.vehicleNumber} (${lorry.driverName})`
-            }
-          });
-        }
-
-        if (freeQty > 0) {
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              type: 'LORRY_LOAD',
-              quantity: -freeQty,
-              isFreeIssue: true,
-              referenceId: loadingNumber,
-              notes: `Free issue stock loaded into Lorry ${lorry.vehicleNumber} (${lorry.driverName})`
-            }
-          });
-        }
-
-        // 3. Increment Lorry Floating Stock
-        await tx.lorryStock.upsert({
-          where: {
-            lorryId_productId: {
-              lorryId,
-              productId: item.productId
-            }
-          },
-          update: {
-            quantity: { increment: qty },
-            freeQuantity: { increment: freeQty }
-          },
-          create: {
-            lorryId,
-            productId: item.productId,
-            quantity: qty,
-            freeQuantity: freeQty
-          }
-        });
-
-        // 4. Record Loading Item
-        await tx.lorryLoadingItem.create({
-          data: {
-            loadingId: newLoading.id,
-            productId: item.productId,
-            loadedQty: qty,
-            loadedFreeQty: freeQty,
-            soldQty: 0,
-            freeQty: 0,
-            returnedQty: 0,
-            returnedFreeQty: 0,
-            discrepancyQty: 0
-          }
-        });
-      }
-
-      // Update total units count
-      return await tx.lorryLoading.update({
-        where: { id: newLoading.id },
-        data: { totalLoadedItems: totalLoadedUnits },
-        include: {
-          lorry: { include: { route: true } },
-          items: { include: { product: true } }
-        }
-      });
-    });
-
+    // Stock reserved for pre-orders can only be loaded with the admin PIN.
+    let ignoreReservations = false;
+    if (adminOverridePasscode) {
+      const auth = await verifyAdminCreditPasscode(adminOverridePasscode);
+      if (!auth.authorized) return res.status(403).json({ error: 'Incorrect admin PIN.' });
+      ignoreReservations = true;
+    }
+    const loadingSession = await prisma.$transaction((tx) =>
+      loadLorryInTx(tx, { lorryId, items, notes, check: { ignoreReservations } })
+    );
     res.status(201).json(loadingSession);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    sendStockError(res, error);
   }
 });
 
@@ -4476,142 +4384,7 @@ app.post('/api/lorries/:id/unload', async (req: Request, res: Response) => {
   }
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      const lorry = await tx.lorry.findUniqueOrThrow({
-        where: { id: lorryId },
-        include: { route: true }
-      });
-
-      // Verify lorry stock availability for all requested items
-      for (const item of items) {
-        const qty = parseInt(item.quantity, 10) || 0;
-        const freeQty = parseInt(item.freeQuantity, 10) || 0;
-        if (qty <= 0 && freeQty <= 0) continue;
-
-        const lorryStock = await tx.lorryStock.findUnique({
-          where: {
-            lorryId_productId: {
-              lorryId,
-              productId: item.productId
-            }
-          },
-          include: { product: true }
-        });
-
-        const product = lorryStock?.product || await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
-        const availRegular = lorryStock?.quantity || 0;
-        const availFree = lorryStock?.freeQuantity || 0;
-
-        if (qty > 0 && availRegular < qty) {
-          throw new Error(`Cannot unload ${qty} units of "${product.name}". Only ${availRegular} regular units available in Lorry ${lorry.vehicleNumber}.`);
-        }
-        if (freeQty > 0 && availFree < freeQty) {
-          throw new Error(`Cannot unload ${freeQty} free units of "${product.name}". Only ${availFree} free units available in Lorry ${lorry.vehicleNumber}.`);
-        }
-      }
-
-      // Check for active loading sheet for this lorry today
-      const activeLoading = await tx.lorryLoading.findFirst({
-        where: {
-          lorryId,
-          status: { in: ['LOADED', 'IN_TRANSIT'] }
-        },
-        orderBy: { date: 'desc' },
-        include: { items: true }
-      });
-
-      let totalUnloadedUnits = 0;
-
-      for (const item of items) {
-        const qty = parseInt(item.quantity, 10) || 0;
-        const freeQty = parseInt(item.freeQuantity, 10) || 0;
-        if (qty <= 0 && freeQty <= 0) continue;
-
-        totalUnloadedUnits += (qty + freeQty);
-
-        // 1. Decrement Lorry Stock
-        await tx.lorryStock.update({
-          where: {
-            lorryId_productId: {
-              lorryId,
-              productId: item.productId
-            }
-          },
-          data: {
-            quantity: qty > 0 ? { decrement: qty } : undefined,
-            freeQuantity: freeQty > 0 ? { decrement: freeQty } : undefined
-          }
-        });
-
-        // 2. Increment Central Warehouse Stock
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            currentStock: qty > 0 ? { increment: qty } : undefined,
-            freeStock: freeQty > 0 ? { increment: freeQty } : undefined
-          }
-        });
-
-        // 3. Record Warehouse Inward StockMovement
-        const referenceId = activeLoading?.loadingNumber || `UNLOAD-${Date.now().toString().slice(-6)}`;
-        if (qty > 0) {
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              type: 'LORRY_UNLOAD',
-              quantity: qty,
-              isFreeIssue: false,
-              referenceId,
-              notes: notes?.trim() || `Unloaded from Lorry ${lorry.vehicleNumber} (${lorry.driverName}) back to Central Warehouse`
-            }
-          });
-        }
-
-        if (freeQty > 0) {
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              type: 'LORRY_UNLOAD',
-              quantity: freeQty,
-              isFreeIssue: true,
-              referenceId,
-              notes: notes?.trim() || `Free issue stock unloaded from Lorry ${lorry.vehicleNumber} back to Central Warehouse`
-            }
-          });
-        }
-
-        // 4. If active loading exists, adjust lorryLoadingItem loaded counts
-        if (activeLoading) {
-          const loadingItem = activeLoading.items.find(li => li.productId === item.productId);
-          if (loadingItem) {
-            await tx.lorryLoadingItem.update({
-              where: { id: loadingItem.id },
-              data: {
-                loadedQty: Math.max(0, loadingItem.loadedQty - qty),
-                loadedFreeQty: Math.max(0, (loadingItem.loadedFreeQty || 0) - freeQty)
-              }
-            });
-          }
-        }
-      }
-
-      // If active loading exists, adjust totalLoadedItems
-      if (activeLoading) {
-        await tx.lorryLoading.update({
-          where: { id: activeLoading.id },
-          data: {
-            totalLoadedItems: Math.max(0, activeLoading.totalLoadedItems - totalUnloadedUnits)
-          }
-        });
-      }
-
-      return {
-        success: true,
-        totalUnloadedItems: totalUnloadedUnits,
-        message: `Successfully unloaded ${totalUnloadedUnits} units from Lorry ${lorry.vehicleNumber} back to Central Warehouse.`
-      };
-    });
-
+    const result = await prisma.$transaction((tx) => unloadLorryInTx(tx, { lorryId, items, notes }));
     res.json(result);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
@@ -4640,6 +4413,626 @@ app.get('/api/lorries/:id/current-loading', async (req: Request, res: Response) 
     res.status(500).json({ error: error.message });
   }
 });
+
+// ========================================================
+// LORRY SALES BILL (shared by the bill route and pre-order confirmation)
+// ========================================================
+/**
+ * Creates a DELIVERED sales bill from the lorry's stock, inside the caller's transaction:
+ * lorry stock and loading-sheet sold counts, returns, discounts, the hard credit stop
+ * (admin PIN in `body.adminOverridePasscode`), cheque receipts, customer balances,
+ * previous-bill knock-offs and the store visit. `body` has the same shape as the
+ * POST /api/lorries/:id/bills request body.
+ */
+async function createLorryBillInTx(tx: Prisma.TransactionClient, lorryId: string, body: any) {
+  const {
+    paperBillNumber,
+    customerId,
+    items,
+    returnItems,
+    paymentMethod, // CASH, CREDIT, CHEQUE
+    cashReceived,
+    notes,
+    chequeNumber,
+    bankName,
+    chequeDate,
+    settlePreviousBills, // optional array: [{ orderId: string, amount: number, paymentMethod?: string }]
+    latitude,
+    longitude
+  } = body;
+  const cleanPaperBill = typeof paperBillNumber === 'string' && paperBillNumber.trim().length > 0 ? paperBillNumber.trim() : null;
+
+  // Internal transaction idempotency safeguard
+  if (cleanPaperBill) {
+    const existingInTx = await tx.order.findFirst({
+      where: {
+        paperBillNumber: cleanPaperBill,
+        lorryId,
+        status: { not: 'CANCELLED' }
+      },
+      include: {
+        customer: true,
+        lorry: true,
+        items: { include: { product: true } },
+        returns: { include: { product: true } }
+      }
+    });
+    if (existingInTx) {
+      console.log(`[Idempotency TX] Existing order found: ${existingInTx.orderNumber}`);
+      return existingInTx;
+    }
+  }
+
+  const lorry = await tx.lorry.findUniqueOrThrow({
+    where: { id: lorryId },
+    include: { route: true }
+  });
+
+  const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
+
+  // Find current active loading sheet for this lorry
+  let activeLoading = await tx.lorryLoading.findFirst({
+    where: {
+      lorryId,
+      status: { in: ['LOADED', 'IN_TRANSIT'] }
+    },
+    orderBy: { date: 'desc' },
+    include: { items: true }
+  });
+
+  let subtotal = 0;
+  let totalItemDiscounts = 0;
+  const orderItemsToCreate = [];
+
+  // Validate Lorry floating inventory
+  for (const item of items) {
+    const qty = parseInt(item.quantity, 10) || 0;
+    const freeQty = parseInt(item.freeQuantity, 10) || 0;
+    if (qty <= 0 && freeQty <= 0) continue;
+
+    const totalNeeded = qty + freeQty;
+
+    const lorryStock = await tx.lorryStock.findUnique({
+      where: {
+        lorryId_productId: {
+          lorryId,
+          productId: item.productId
+        }
+      },
+      include: { product: true }
+    });
+
+    const product = lorryStock?.product || await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
+    const availableRegular = lorryStock?.quantity || 0;
+    const availableFree = lorryStock?.freeQuantity || 0;
+    const totalAvailable = availableRegular + availableFree;
+
+    if (totalAvailable < totalNeeded) {
+      throw new Error(
+        `Insufficient stock on Lorry ${lorry.vehicleNumber} for "${product.name}". Available in lorry: ${availableRegular} regular + ${availableFree} free (${totalAvailable} total), bill requires: ${qty} sold + ${freeQty} free (${totalNeeded} total)`
+      );
+    }
+
+    const itemUnitPrice = item.unitPrice !== undefined && !isNaN(parseFloat(item.unitPrice)) && parseFloat(item.unitPrice) >= 0
+      ? parseFloat(item.unitPrice)
+      : product.unitPrice;
+
+    const itemDiscountPercent = item.discountPercent !== undefined && !isNaN(parseFloat(item.discountPercent)) && parseFloat(item.discountPercent) >= 0
+      ? parseFloat(item.discountPercent)
+      : 0;
+
+    let itemDiscountAmount = item.discountAmount !== undefined && !isNaN(parseFloat(item.discountAmount)) && parseFloat(item.discountAmount) >= 0
+      ? parseFloat(item.discountAmount)
+      : 0;
+
+    const rawItemGross = itemUnitPrice * qty;
+    if (itemDiscountPercent > 0 && itemDiscountAmount === 0) {
+      itemDiscountAmount = (rawItemGross * itemDiscountPercent) / 100;
+    }
+
+    const lineTotal = Math.max(0, rawItemGross - itemDiscountAmount);
+    subtotal += rawItemGross;
+    totalItemDiscounts += itemDiscountAmount;
+
+    orderItemsToCreate.push({
+      productId: product.id,
+      quantity: qty,
+      freeQuantity: freeQty,
+      unitPrice: itemUnitPrice,
+      discountPercent: itemDiscountPercent,
+      discountAmount: itemDiscountAmount,
+      lineTotal
+    });
+
+    // 1. Deduct from Lorry Floating Stock:
+    // Free issue units deduct from freeQuantity bucket first; remainder deducts from regular stock
+    const deductFromFree = Math.min(availableFree, freeQty);
+    const freeRemainder = freeQty - deductFromFree;
+    const deductFromRegular = qty + freeRemainder;
+
+    await tx.lorryStock.update({
+      where: {
+        lorryId_productId: {
+          lorryId,
+          productId: item.productId
+        }
+      },
+      data: {
+        quantity: deductFromRegular > 0 ? { decrement: deductFromRegular } : undefined,
+        freeQuantity: deductFromFree > 0 ? { decrement: deductFromFree } : undefined
+      }
+    });
+
+    // 2. Update active loading sheet sold & free quantities if exists
+    if (activeLoading) {
+      const loadingItem = activeLoading.items.find(li => li.productId === item.productId);
+      if (loadingItem) {
+        await tx.lorryLoadingItem.update({
+          where: { id: loadingItem.id },
+          data: {
+            soldQty: { increment: qty },
+            freeQty: { increment: freeQty }
+          }
+        });
+      }
+    }
+  }
+
+  // Process Returns & Damages
+  let returnAmount = 0;
+  const orderReturnsToCreate: any[] = [];
+  if (Array.isArray(returnItems) && returnItems.length > 0) {
+    for (const ret of returnItems) {
+      const retQty = parseInt(ret.quantity, 10) || 0;
+      if (retQty <= 0) continue;
+
+      const retProduct = await tx.product.findUniqueOrThrow({ where: { id: ret.productId } });
+
+      // STRICT CHECK: Customer must have purchased this product in a completed bill
+      if (customer && customer.code !== 'WALK-IN') {
+        const purchasedRecord = await tx.orderItem.findFirst({
+          where: {
+            productId: ret.productId,
+            order: {
+              customerId: customer.id,
+              status: { not: 'CANCELLED' }
+            }
+          }
+        });
+        if (!purchasedRecord) {
+          throw new Error(`Cannot return "${retProduct.name}": ${customer.name} has no completed purchase bill records for this product.`);
+        }
+      }
+      const retUnitPrice = ret.unitPrice !== undefined && !isNaN(parseFloat(ret.unitPrice)) && parseFloat(ret.unitPrice) >= 0
+        ? parseFloat(ret.unitPrice)
+        : retProduct.unitPrice;
+      const lineTotal = retQty * retUnitPrice;
+      returnAmount += lineTotal;
+      const returnType = ret.returnType === 'RESALE' ? 'RESALE' : 'DAMAGE';
+
+      orderReturnsToCreate.push({
+        productId: retProduct.id,
+        quantity: retQty,
+        unitPrice: retUnitPrice,
+        total: lineTotal,
+        returnType,
+        reason: ret.reason?.trim() || (returnType === 'DAMAGE' ? 'Market return / Damaged / Expired' : 'Good condition return')
+      });
+
+      if (returnType === 'RESALE') {
+        // Good condition items returned to inventory (warehouse stock)
+        await tx.product.update({
+          where: { id: retProduct.id },
+          data: { currentStock: { increment: retQty } }
+        });
+        await tx.stockMovement.create({
+          data: {
+            productId: retProduct.id,
+            type: 'RETURN',
+            quantity: retQty,
+            isFreeIssue: false,
+            referenceId: paperBillNumber?.trim() || null,
+            notes: `Customer return in good condition (Bill #${paperBillNumber || 'Lorry'})`
+          }
+        });
+      } else {
+        // Damaged/Expired items tracked in damageStock - never mixed into sellable stock
+        await tx.product.update({
+          where: { id: retProduct.id },
+          data: { damageStock: { increment: retQty } }
+        });
+        await tx.stockMovement.create({
+          data: {
+            productId: retProduct.id,
+            type: 'DAMAGE_RETURN',
+            quantity: retQty,
+            isFreeIssue: false,
+            referenceId: paperBillNumber?.trim() || null,
+            notes: `Customer return - Damaged/Expired (Bill #${paperBillNumber || 'Lorry'}: ${ret.reason || 'Damage'})`
+          }
+        });
+      }
+    }
+  }
+
+  // Calculations: allow custom discountAmount/discountPercentage or fall back to customer profile discount
+  const reqDiscountAmount = body.discountAmount !== undefined ? parseFloat(body.discountAmount) : null;
+  const reqDiscountPercent = body.discountPercentage !== undefined ? parseFloat(body.discountPercentage) : null;
+
+  const subtotalAfterItemDiscounts = Math.max(0, subtotal - totalItemDiscounts);
+  let billDiscountAmount = 0;
+  let finalDiscountPercentage = 0;
+
+  if (reqDiscountAmount !== null && !isNaN(reqDiscountAmount) && reqDiscountAmount >= 0) {
+    billDiscountAmount = reqDiscountAmount;
+    finalDiscountPercentage = subtotalAfterItemDiscounts > 0 ? (billDiscountAmount / subtotalAfterItemDiscounts) * 100 : 0;
+  } else if (reqDiscountPercent !== null && !isNaN(reqDiscountPercent) && reqDiscountPercent >= 0) {
+    finalDiscountPercentage = reqDiscountPercent;
+    billDiscountAmount = (subtotalAfterItemDiscounts * reqDiscountPercent) / 100;
+  } else {
+    finalDiscountPercentage = customer.discountPercentage || 0;
+    billDiscountAmount = (subtotalAfterItemDiscounts * finalDiscountPercentage) / 100;
+  }
+
+  const totalDiscountAmount = totalItemDiscounts + billDiscountAmount;
+
+  const reqAppliedCredit = body.appliedCreditAmount !== undefined ? parseFloat(body.appliedCreditAmount) : 0;
+  const customerReturnCredit = customer.returnCreditBalance || 0;
+  const appliedCreditAmount = Math.min(Math.max(0, reqAppliedCredit), customerReturnCredit);
+
+  const netBeforeCredit = Math.max(0, subtotal - totalDiscountAmount - returnAmount);
+  const netTotal = Math.max(0, netBeforeCredit - appliedCreditAmount);
+
+  const isCheque = paymentMethod === 'CHEQUE';
+  const paidAmount = isCheque
+    ? netTotal
+    : parseFloat(cashReceived !== undefined ? cashReceived : (paymentMethod === 'CASH' ? netTotal : 0));
+  const paymentStatus = paidAmount >= netTotal ? 'PAID' : (paidAmount > 0 ? 'PARTIAL' : 'UNPAID');
+  const balanceAmount = Math.max(0, netTotal - paidAmount);
+
+  // Enforce Hard Credit Stop if this is a credit invoice (unpaid balance)
+  let orderNotes = notes?.trim() || `Driver: ${lorry.driverName} (${lorry.vehicleNumber})`;
+  if (balanceAmount > 0 || paymentMethod === 'CREDIT') {
+    const unpaidCustomerOrders = await tx.order.findMany({
+      where: {
+        customerId,
+        paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
+        status: { not: 'CANCELLED' }
+      },
+      select: {
+        createdAt: true,
+        netTotal: true,
+        paidAmount: true,
+        balanceAmount: true
+      }
+    });
+
+    const sysSettings = getSettings();
+    const maxAllowedDays = typeof sysSettings.maxCreditDays === 'number' && sysSettings.maxCreditDays > 0 ? sysSettings.maxCreditDays : 30;
+    const nowMs = Date.now();
+    const ONE_DAY_MS = 1000 * 60 * 60 * 24;
+    let oldestDays = 0;
+    for (const uOrder of unpaidCustomerOrders) {
+      const dOpen = Math.max(0, Math.floor((nowMs - new Date(uOrder.createdAt).getTime()) / ONE_DAY_MS));
+      if (dOpen > oldestDays) oldestDays = dOpen;
+    }
+
+    const isOverdue = oldestDays > maxAllowedDays;
+    const isExceedLimit = (customer.creditLimit || 0) > 0 && ((customer.outstandingBalance || 0) + balanceAmount) > (customer.creditLimit || 0);
+
+    if (isOverdue || isExceedLimit) {
+      const { adminOverridePasscode } = body;
+      const authCheck = await verifyAdminCreditPasscode(adminOverridePasscode);
+      if (!authCheck.authorized) {
+        const reason = isOverdue
+          ? `Customer has unpaid bills ${oldestDays} days overdue (allowed credit terms: ${maxAllowedDays} days).`
+          : `Customer outstanding balance will exceed credit limit (Rs. ${(customer.creditLimit || 0).toLocaleString()}).`;
+        throw new Error(`HARD CREDIT STOP: ${reason} Admin Passcode is required to authorize credit sale. Or switch payment to CASH/CHEQUE.`);
+      }
+      const authTag = `[Credit Override Authorized by ${authCheck.name}]`;
+      orderNotes = orderNotes ? `${orderNotes} | ${authTag}` : authTag;
+    }
+  }
+
+  // Order number
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const isPureReturn = (!Array.isArray(items) || items.length === 0) && returnAmount > 0;
+  const isExchangeOrder = Boolean(body.isExchangeOrder) || ((Array.isArray(items) && items.length > 0) && (Array.isArray(returnItems) && returnItems.length > 0));
+  const orderKind = isPureReturn ? 'RET' : (isExchangeOrder ? 'EXC' : 'ORD');
+  const orderNumber = await nextDocumentNumber(tx, NUMBERS.order(orderKind, todayStr));
+
+  // 3. Create Order
+  const newOrder = await tx.order.create({
+    data: {
+      orderNumber,
+      paperBillNumber: paperBillNumber?.trim() || null,
+      customerId,
+      lorryId,
+      routeId: lorry.routeId || customer.routeId || null,
+      status: 'DELIVERED',
+      paymentStatus,
+      paymentMethod: paymentMethod || 'CASH',
+      chequeNumber: isCheque ? (chequeNumber?.trim() || null) : null,
+      bankName: isCheque ? (bankName?.trim() || null) : null,
+      chequeDate: isCheque && chequeDate ? new Date(chequeDate) : (isCheque ? new Date() : null),
+      subtotal,
+      discountPercentage: finalDiscountPercentage,
+      discountAmount: totalDiscountAmount,
+      taxAmount: 0.0,
+      returnAmount,
+      appliedCreditAmount,
+      isExchangeOrder,
+      netTotal,
+      cashReceived: isCheque ? 0 : paidAmount,
+      paidAmount,
+      balanceAmount,
+      notes: orderNotes,
+      dispatchedAt: new Date(),
+      deliveredAt: new Date(),
+      latitude: latitude !== undefined && latitude !== null && !isNaN(parseFloat(latitude)) ? parseFloat(latitude) : (customer.latitude || null),
+      longitude: longitude !== undefined && longitude !== null && !isNaN(parseFloat(longitude)) ? parseFloat(longitude) : (customer.longitude || null),
+      items: {
+        create: orderItemsToCreate
+      },
+      returns: {
+        create: orderReturnsToCreate
+      }
+    } as any,
+    include: {
+      customer: true,
+      lorry: { include: { route: true } },
+      route: true,
+      items: { include: { product: true } },
+      returns: { include: { product: true } }
+    }
+  });
+
+  // 3.1 If paid by Cheque, record a CustomerPayment so Cheque Management can track & clear it
+  if (isCheque && netTotal > 0) {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    const rcptNum = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
+
+    const chqPayment = await tx.customerPayment.create({
+      data: {
+        receiptNumber: rcptNum,
+        customerId,
+        amount: netTotal,
+        paymentMethod: 'CHEQUE',
+        chequeNumber: chequeNumber?.trim() || `CHQ-${newOrder.orderNumber}`,
+        bankName: bankName?.trim() || null,
+        chequeDate: chequeDate ? new Date(chequeDate) : new Date(),
+        chequeStatus: 'PENDING',
+        notes: `Rep Cheque Payment for ${newOrder.orderNumber}`,
+        collectedBy: lorry.driverName || 'Rep',
+        lorryId
+      } as any
+    });
+
+    await tx.billPaymentAllocation.create({
+      data: {
+        paymentId: chqPayment.id,
+        orderId: newOrder.id,
+        amount: netTotal,
+        notes: `Cheque #${chequeNumber?.trim() || 'N/A'} for bill ${newOrder.orderNumber}`
+      }
+    });
+  }
+
+  // 4. Update Customer Return Credit Balance for Next Bill & Outstanding Due
+  if (appliedCreditAmount > 0) {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: { returnCreditBalance: { decrement: appliedCreditAmount } }
+    });
+  }
+
+  const billGross = Math.max(0, subtotal - totalDiscountAmount);
+  const surplusReturnCredit = Math.max(0, returnAmount - billGross);
+  if (surplusReturnCredit > 0) {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: { returnCreditBalance: { increment: surplusReturnCredit } }
+    });
+  }
+
+  const creditAmount = balanceAmount;
+  if (creditAmount > 0) {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: { outstandingBalance: { increment: creditAmount } }
+    });
+  } else if (isPureReturn && returnAmount > 0) {
+    // Direct Return Credit: reduce customer's pending outstanding balance
+    const currentBal = customer.outstandingBalance || 0;
+    const creditToApply = Math.min(currentBal, returnAmount);
+    if (creditToApply > 0) {
+      await tx.customer.update({
+        where: { id: customerId },
+        data: { outstandingBalance: { decrement: creditToApply } }
+      });
+
+      // Knock off oldest unpaid bills with the return credit
+      let remCredit = creditToApply;
+      const unpaidOrders = await tx.order.findMany({
+        where: {
+          customerId,
+          paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
+          status: { not: 'CANCELLED' }
+        },
+        orderBy: { createdAt: 'asc' }
+      });
+
+      for (const uOrd of unpaidOrders) {
+        if (remCredit <= 0) break;
+        const due = uOrd.balanceAmount > 0 ? uOrd.balanceAmount : Math.max(0, uOrd.netTotal - (uOrd.paidAmount || 0));
+        if (due <= 0) continue;
+        const applyAmt = Math.min(remCredit, due);
+        const newPaid = (uOrd.paidAmount || 0) + applyAmt;
+        const newBal = due - applyAmt;
+        const newStatus = newBal <= 0 ? 'PAID' : 'PARTIAL';
+
+        await tx.order.update({
+          where: { id: uOrd.id },
+          data: {
+            paidAmount: newPaid,
+            balanceAmount: newBal,
+            paymentStatus: newStatus
+          }
+        });
+        remCredit -= applyAmt;
+      }
+    }
+  }
+
+  // 5. Process Previous Bill Clearance (Bill-to-Bill Knock-off collected on this delivery visit)
+  let totalPreviousBillCollected = 0;
+  let totalPreviousBillCashCollected = 0;
+  const settledReceipts: any[] = [];
+
+  if (Array.isArray(settlePreviousBills) && settlePreviousBills.length > 0) {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+
+    for (const prevBill of settlePreviousBills) {
+      const prevPayAmount = parseFloat(prevBill.amount);
+      if (isNaN(prevPayAmount) || prevPayAmount <= 0) continue;
+
+      const targetOrder = await tx.order.findUnique({
+        where: { id: prevBill.orderId }
+      });
+      if (!targetOrder) continue;
+
+      const currentPaid = targetOrder.paidAmount || 0;
+      const currentBal = targetOrder.balanceAmount > 0
+        ? targetOrder.balanceAmount
+        : Math.max(0, targetOrder.netTotal - currentPaid);
+      const applyAmt = Math.min(prevPayAmount, currentBal);
+      if (applyAmt <= 0) continue;
+
+      const rcptNum: string = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
+
+      const prevMethod = prevBill.paymentMethod || 'CASH';
+
+      // Create payment receipt for previous bill clearance
+      const paymentReceipt: any = await tx.customerPayment.create({
+        data: {
+          receiptNumber: rcptNum,
+          customerId,
+          amount: applyAmt,
+          paymentMethod: prevMethod,
+          notes: `Cleared Previous Bill ${targetOrder.orderNumber} during Delivery ${orderNumber}`,
+          collectedBy: lorry.driverName || 'Driver',
+          lorryId
+        }
+      });
+
+      // Create allocation link
+      await tx.billPaymentAllocation.create({
+        data: {
+          paymentId: paymentReceipt.id,
+          orderId: targetOrder.id,
+          amount: applyAmt,
+          notes: `Delivery knock-off on ${orderNumber}`
+        }
+      });
+
+      // Update previous order paid amount and balance
+      const updatedPaid = currentPaid + applyAmt;
+      const updatedBal = Math.max(0, targetOrder.netTotal - updatedPaid);
+      const updatedStatus = updatedBal <= 0 ? 'PAID' : 'PARTIAL';
+
+      await tx.order.update({
+        where: { id: targetOrder.id },
+        data: {
+          paidAmount: updatedPaid,
+          balanceAmount: updatedBal,
+          cashReceived: prevMethod === 'CASH' ? updatedPaid : targetOrder.cashReceived,
+          paymentStatus: updatedStatus
+        }
+      });
+
+      // Decrement customer outstanding balance for cleared previous bill
+      await tx.customer.update({
+        where: { id: customerId },
+        data: { outstandingBalance: { decrement: applyAmt } }
+      });
+
+      if (prevMethod === 'CASH') {
+        totalPreviousBillCashCollected += applyAmt;
+      }
+      totalPreviousBillCollected += applyAmt;
+      settledReceipts.push(paymentReceipt);
+    }
+  }
+
+  // 6. Update Loading sheet cumulative stats (Current bill cash + previous bill collected cash)
+  // Note: Only physical cash increments cashCollected so day-end physical cash handover reconciles accurately
+  const currentBillCash = isCheque ? 0 : paidAmount;
+  const totalCashFromVisit = currentBillCash + totalPreviousBillCashCollected;
+  if (activeLoading) {
+    await tx.lorryLoading.update({
+      where: { id: activeLoading.id },
+      data: {
+        totalSoldItems: { increment: orderItemsToCreate.reduce((a, b) => a + b.quantity, 0) },
+        totalFreeItems: { increment: orderItemsToCreate.reduce((a, b) => a + (b.freeQuantity || 0), 0) },
+        totalSalesAmount: { increment: netTotal },
+        cashCollected: { increment: totalCashFromVisit },
+        creditGiven: { increment: creditAmount > 0 ? creditAmount : 0 }
+      }
+    });
+  }
+
+  // 7. Auto-verify Store Visit on bill completion
+  try {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const existingVisit = await tx.customerVisit.findFirst({
+      where: {
+        customerId,
+        lorryId,
+        date: { gte: startOfToday }
+      }
+    });
+
+    if (existingVisit) {
+      await tx.customerVisit.update({
+        where: { id: existingVisit.id },
+        data: {
+          orderId: newOrder.id,
+          status: 'VERIFIED',
+          notes: existingVisit.notes ? `${existingVisit.notes} | Billed ${newOrder.orderNumber}` : `Billed ${newOrder.orderNumber}`
+        }
+      });
+    } else {
+      await tx.customerVisit.create({
+        data: {
+          customerId,
+          lorryId,
+          date: new Date(),
+          checkInTime: new Date(),
+          checkOutTime: new Date(),
+          durationMinutes: 5,
+          status: 'VERIFIED',
+          orderId: newOrder.id,
+          notes: `Order created: ${newOrder.orderNumber}`
+        }
+      });
+    }
+  } catch (visitErr) {
+    console.warn('[Visit Verify] Note:', visitErr);
+  }
+
+  return {
+    ...newOrder,
+    previousBillsSettled: settledReceipts,
+    totalPreviousBillCollected
+  };
+}
 
 // ========================================================
 // 4. EVENING OFFICE BILL ENTRY (DRIVER PAPER BILLS -> SYSTEM)
@@ -4727,614 +5120,7 @@ app.post('/api/lorries/:id/bills', async (req: Request, res: Response) => {
   }
 
   try {
-    const orderResult = await prisma.$transaction(async (tx) => {
-      // Internal transaction idempotency safeguard
-      if (cleanPaperBill) {
-        const existingInTx = await tx.order.findFirst({
-          where: {
-            paperBillNumber: cleanPaperBill,
-            lorryId,
-            status: { not: 'CANCELLED' }
-          },
-          include: {
-            customer: true,
-            lorry: true,
-            items: { include: { product: true } },
-            returns: { include: { product: true } }
-          }
-        });
-        if (existingInTx) {
-          console.log(`[Idempotency TX] Existing order found: ${existingInTx.orderNumber}`);
-          return existingInTx;
-        }
-      }
-
-      const lorry = await tx.lorry.findUniqueOrThrow({
-        where: { id: lorryId },
-        include: { route: true }
-      });
-
-      const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
-
-      // Find current active loading sheet for this lorry
-      let activeLoading = await tx.lorryLoading.findFirst({
-        where: {
-          lorryId,
-          status: { in: ['LOADED', 'IN_TRANSIT'] }
-        },
-        orderBy: { date: 'desc' },
-        include: { items: true }
-      });
-
-      let subtotal = 0;
-      let totalItemDiscounts = 0;
-      const orderItemsToCreate = [];
-
-      // Validate Lorry floating inventory
-      for (const item of items) {
-        const qty = parseInt(item.quantity, 10) || 0;
-        const freeQty = parseInt(item.freeQuantity, 10) || 0;
-        if (qty <= 0 && freeQty <= 0) continue;
-
-        const totalNeeded = qty + freeQty;
-
-        const lorryStock = await tx.lorryStock.findUnique({
-          where: {
-            lorryId_productId: {
-              lorryId,
-              productId: item.productId
-            }
-          },
-          include: { product: true }
-        });
-
-        const product = lorryStock?.product || await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
-        const availableRegular = lorryStock?.quantity || 0;
-        const availableFree = lorryStock?.freeQuantity || 0;
-        const totalAvailable = availableRegular + availableFree;
-
-        if (totalAvailable < totalNeeded) {
-          throw new Error(
-            `Insufficient stock on Lorry ${lorry.vehicleNumber} for "${product.name}". Available in lorry: ${availableRegular} regular + ${availableFree} free (${totalAvailable} total), bill requires: ${qty} sold + ${freeQty} free (${totalNeeded} total)`
-          );
-        }
-
-        const itemUnitPrice = item.unitPrice !== undefined && !isNaN(parseFloat(item.unitPrice)) && parseFloat(item.unitPrice) >= 0
-          ? parseFloat(item.unitPrice)
-          : product.unitPrice;
-
-        const itemDiscountPercent = item.discountPercent !== undefined && !isNaN(parseFloat(item.discountPercent)) && parseFloat(item.discountPercent) >= 0
-          ? parseFloat(item.discountPercent)
-          : 0;
-
-        let itemDiscountAmount = item.discountAmount !== undefined && !isNaN(parseFloat(item.discountAmount)) && parseFloat(item.discountAmount) >= 0
-          ? parseFloat(item.discountAmount)
-          : 0;
-
-        const rawItemGross = itemUnitPrice * qty;
-        if (itemDiscountPercent > 0 && itemDiscountAmount === 0) {
-          itemDiscountAmount = (rawItemGross * itemDiscountPercent) / 100;
-        }
-
-        const lineTotal = Math.max(0, rawItemGross - itemDiscountAmount);
-        subtotal += rawItemGross;
-        totalItemDiscounts += itemDiscountAmount;
-
-        orderItemsToCreate.push({
-          productId: product.id,
-          quantity: qty,
-          freeQuantity: freeQty,
-          unitPrice: itemUnitPrice,
-          discountPercent: itemDiscountPercent,
-          discountAmount: itemDiscountAmount,
-          lineTotal
-        });
-
-        // 1. Deduct from Lorry Floating Stock:
-        // Free issue units deduct from freeQuantity bucket first; remainder deducts from regular stock
-        const deductFromFree = Math.min(availableFree, freeQty);
-        const freeRemainder = freeQty - deductFromFree;
-        const deductFromRegular = qty + freeRemainder;
-
-        await tx.lorryStock.update({
-          where: {
-            lorryId_productId: {
-              lorryId,
-              productId: item.productId
-            }
-          },
-          data: {
-            quantity: deductFromRegular > 0 ? { decrement: deductFromRegular } : undefined,
-            freeQuantity: deductFromFree > 0 ? { decrement: deductFromFree } : undefined
-          }
-        });
-
-        // 2. Update active loading sheet sold & free quantities if exists
-        if (activeLoading) {
-          const loadingItem = activeLoading.items.find(li => li.productId === item.productId);
-          if (loadingItem) {
-            await tx.lorryLoadingItem.update({
-              where: { id: loadingItem.id },
-              data: {
-                soldQty: { increment: qty },
-                freeQty: { increment: freeQty }
-              }
-            });
-          }
-        }
-      }
-
-      // Process Returns & Damages
-      let returnAmount = 0;
-      const orderReturnsToCreate: any[] = [];
-      if (Array.isArray(returnItems) && returnItems.length > 0) {
-        for (const ret of returnItems) {
-          const retQty = parseInt(ret.quantity, 10) || 0;
-          if (retQty <= 0) continue;
-
-          const retProduct = await tx.product.findUniqueOrThrow({ where: { id: ret.productId } });
-
-          // STRICT CHECK: Customer must have purchased this product in a completed bill
-          if (customer && customer.code !== 'WALK-IN') {
-            const purchasedRecord = await tx.orderItem.findFirst({
-              where: {
-                productId: ret.productId,
-                order: {
-                  customerId: customer.id,
-                  status: { not: 'CANCELLED' }
-                }
-              }
-            });
-            if (!purchasedRecord) {
-              throw new Error(`Cannot return "${retProduct.name}": ${customer.name} has no completed purchase bill records for this product.`);
-            }
-          }
-          const retUnitPrice = ret.unitPrice !== undefined && !isNaN(parseFloat(ret.unitPrice)) && parseFloat(ret.unitPrice) >= 0
-            ? parseFloat(ret.unitPrice)
-            : retProduct.unitPrice;
-          const lineTotal = retQty * retUnitPrice;
-          returnAmount += lineTotal;
-          const returnType = ret.returnType === 'RESALE' ? 'RESALE' : 'DAMAGE';
-
-          orderReturnsToCreate.push({
-            productId: retProduct.id,
-            quantity: retQty,
-            unitPrice: retUnitPrice,
-            total: lineTotal,
-            returnType,
-            reason: ret.reason?.trim() || (returnType === 'DAMAGE' ? 'Market return / Damaged / Expired' : 'Good condition return')
-          });
-
-          if (returnType === 'RESALE') {
-            // Good condition items returned to inventory (warehouse stock)
-            await tx.product.update({
-              where: { id: retProduct.id },
-              data: { currentStock: { increment: retQty } }
-            });
-            await tx.stockMovement.create({
-              data: {
-                productId: retProduct.id,
-                type: 'RETURN',
-                quantity: retQty,
-                isFreeIssue: false,
-                referenceId: paperBillNumber?.trim() || null,
-                notes: `Customer return in good condition (Bill #${paperBillNumber || 'Lorry'})`
-              }
-            });
-          } else {
-            // Damaged/Expired items tracked in damageStock - never mixed into sellable stock
-            await tx.product.update({
-              where: { id: retProduct.id },
-              data: { damageStock: { increment: retQty } }
-            });
-            await tx.stockMovement.create({
-              data: {
-                productId: retProduct.id,
-                type: 'DAMAGE_RETURN',
-                quantity: retQty,
-                isFreeIssue: false,
-                referenceId: paperBillNumber?.trim() || null,
-                notes: `Customer return - Damaged/Expired (Bill #${paperBillNumber || 'Lorry'}: ${ret.reason || 'Damage'})`
-              }
-            });
-          }
-        }
-      }
-
-      // Calculations: allow custom discountAmount/discountPercentage or fall back to customer profile discount
-      const reqDiscountAmount = req.body.discountAmount !== undefined ? parseFloat(req.body.discountAmount) : null;
-      const reqDiscountPercent = req.body.discountPercentage !== undefined ? parseFloat(req.body.discountPercentage) : null;
-
-      const subtotalAfterItemDiscounts = Math.max(0, subtotal - totalItemDiscounts);
-      let billDiscountAmount = 0;
-      let finalDiscountPercentage = 0;
-
-      if (reqDiscountAmount !== null && !isNaN(reqDiscountAmount) && reqDiscountAmount >= 0) {
-        billDiscountAmount = reqDiscountAmount;
-        finalDiscountPercentage = subtotalAfterItemDiscounts > 0 ? (billDiscountAmount / subtotalAfterItemDiscounts) * 100 : 0;
-      } else if (reqDiscountPercent !== null && !isNaN(reqDiscountPercent) && reqDiscountPercent >= 0) {
-        finalDiscountPercentage = reqDiscountPercent;
-        billDiscountAmount = (subtotalAfterItemDiscounts * reqDiscountPercent) / 100;
-      } else {
-        finalDiscountPercentage = customer.discountPercentage || 0;
-        billDiscountAmount = (subtotalAfterItemDiscounts * finalDiscountPercentage) / 100;
-      }
-
-      const totalDiscountAmount = totalItemDiscounts + billDiscountAmount;
-
-      const reqAppliedCredit = req.body.appliedCreditAmount !== undefined ? parseFloat(req.body.appliedCreditAmount) : 0;
-      const customerReturnCredit = customer.returnCreditBalance || 0;
-      const appliedCreditAmount = Math.min(Math.max(0, reqAppliedCredit), customerReturnCredit);
-
-      const netBeforeCredit = Math.max(0, subtotal - totalDiscountAmount - returnAmount);
-      const netTotal = Math.max(0, netBeforeCredit - appliedCreditAmount);
-
-      const isCheque = paymentMethod === 'CHEQUE';
-      const paidAmount = isCheque
-        ? netTotal
-        : parseFloat(cashReceived !== undefined ? cashReceived : (paymentMethod === 'CASH' ? netTotal : 0));
-      const paymentStatus = paidAmount >= netTotal ? 'PAID' : (paidAmount > 0 ? 'PARTIAL' : 'UNPAID');
-      const balanceAmount = Math.max(0, netTotal - paidAmount);
-
-      // Enforce Hard Credit Stop if this is a credit invoice (unpaid balance)
-      let orderNotes = notes?.trim() || `Driver: ${lorry.driverName} (${lorry.vehicleNumber})`;
-      if (balanceAmount > 0 || paymentMethod === 'CREDIT') {
-        const unpaidCustomerOrders = await tx.order.findMany({
-          where: {
-            customerId,
-            paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
-            status: { not: 'CANCELLED' }
-          },
-          select: {
-            createdAt: true,
-            netTotal: true,
-            paidAmount: true,
-            balanceAmount: true
-          }
-        });
-
-        const sysSettings = getSettings();
-        const maxAllowedDays = typeof sysSettings.maxCreditDays === 'number' && sysSettings.maxCreditDays > 0 ? sysSettings.maxCreditDays : 30;
-        const nowMs = Date.now();
-        const ONE_DAY_MS = 1000 * 60 * 60 * 24;
-        let oldestDays = 0;
-        for (const uOrder of unpaidCustomerOrders) {
-          const dOpen = Math.max(0, Math.floor((nowMs - new Date(uOrder.createdAt).getTime()) / ONE_DAY_MS));
-          if (dOpen > oldestDays) oldestDays = dOpen;
-        }
-
-        const isOverdue = oldestDays > maxAllowedDays;
-        const isExceedLimit = (customer.creditLimit || 0) > 0 && ((customer.outstandingBalance || 0) + balanceAmount) > (customer.creditLimit || 0);
-
-        if (isOverdue || isExceedLimit) {
-          const { adminOverridePasscode } = req.body;
-          const authCheck = await verifyAdminCreditPasscode(adminOverridePasscode);
-          if (!authCheck.authorized) {
-            const reason = isOverdue
-              ? `Customer has unpaid bills ${oldestDays} days overdue (allowed credit terms: ${maxAllowedDays} days).`
-              : `Customer outstanding balance will exceed credit limit (Rs. ${(customer.creditLimit || 0).toLocaleString()}).`;
-            throw new Error(`HARD CREDIT STOP: ${reason} Admin Passcode is required to authorize credit sale. Or switch payment to CASH/CHEQUE.`);
-          }
-          const authTag = `[Credit Override Authorized by ${authCheck.name}]`;
-          orderNotes = orderNotes ? `${orderNotes} | ${authTag}` : authTag;
-        }
-      }
-
-      // Order number
-      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const isPureReturn = (!Array.isArray(items) || items.length === 0) && returnAmount > 0;
-      const isExchangeOrder = Boolean(req.body.isExchangeOrder) || ((Array.isArray(items) && items.length > 0) && (Array.isArray(returnItems) && returnItems.length > 0));
-      const orderKind = isPureReturn ? 'RET' : (isExchangeOrder ? 'EXC' : 'ORD');
-      const orderNumber = await nextDocumentNumber(tx, NUMBERS.order(orderKind, todayStr));
-
-      // 3. Create Order
-      const newOrder = await tx.order.create({
-        data: {
-          orderNumber,
-          paperBillNumber: paperBillNumber?.trim() || null,
-          customerId,
-          lorryId,
-          routeId: lorry.routeId || customer.routeId || null,
-          status: 'DELIVERED',
-          paymentStatus,
-          paymentMethod: paymentMethod || 'CASH',
-          chequeNumber: isCheque ? (chequeNumber?.trim() || null) : null,
-          bankName: isCheque ? (bankName?.trim() || null) : null,
-          chequeDate: isCheque && chequeDate ? new Date(chequeDate) : (isCheque ? new Date() : null),
-          subtotal,
-          discountPercentage: finalDiscountPercentage,
-          discountAmount: totalDiscountAmount,
-          taxAmount: 0.0,
-          returnAmount,
-          appliedCreditAmount,
-          isExchangeOrder,
-          netTotal,
-          cashReceived: isCheque ? 0 : paidAmount,
-          paidAmount,
-          balanceAmount,
-          notes: orderNotes,
-          dispatchedAt: new Date(),
-          deliveredAt: new Date(),
-          latitude: latitude !== undefined && latitude !== null && !isNaN(parseFloat(latitude)) ? parseFloat(latitude) : (customer.latitude || null),
-          longitude: longitude !== undefined && longitude !== null && !isNaN(parseFloat(longitude)) ? parseFloat(longitude) : (customer.longitude || null),
-          items: {
-            create: orderItemsToCreate
-          },
-          returns: {
-            create: orderReturnsToCreate
-          }
-        } as any,
-        include: {
-          customer: true,
-          lorry: { include: { route: true } },
-          route: true,
-          items: { include: { product: true } },
-          returns: { include: { product: true } }
-        }
-      });
-
-      // 3.1 If paid by Cheque, record a CustomerPayment so Cheque Management can track & clear it
-      if (isCheque && netTotal > 0) {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const endOfToday = new Date();
-        endOfToday.setHours(23, 59, 59, 999);
-        const rcptNum = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
-
-        const chqPayment = await tx.customerPayment.create({
-          data: {
-            receiptNumber: rcptNum,
-            customerId,
-            amount: netTotal,
-            paymentMethod: 'CHEQUE',
-            chequeNumber: chequeNumber?.trim() || `CHQ-${newOrder.orderNumber}`,
-            bankName: bankName?.trim() || null,
-            chequeDate: chequeDate ? new Date(chequeDate) : new Date(),
-            chequeStatus: 'PENDING',
-            notes: `Rep Cheque Payment for ${newOrder.orderNumber}`,
-            collectedBy: lorry.driverName || 'Rep',
-            lorryId
-          } as any
-        });
-
-        await tx.billPaymentAllocation.create({
-          data: {
-            paymentId: chqPayment.id,
-            orderId: newOrder.id,
-            amount: netTotal,
-            notes: `Cheque #${chequeNumber?.trim() || 'N/A'} for bill ${newOrder.orderNumber}`
-          }
-        });
-      }
-
-      // 4. Update Customer Return Credit Balance for Next Bill & Outstanding Due
-      if (appliedCreditAmount > 0) {
-        await tx.customer.update({
-          where: { id: customerId },
-          data: { returnCreditBalance: { decrement: appliedCreditAmount } }
-        });
-      }
-
-      const billGross = Math.max(0, subtotal - totalDiscountAmount);
-      const surplusReturnCredit = Math.max(0, returnAmount - billGross);
-      if (surplusReturnCredit > 0) {
-        await tx.customer.update({
-          where: { id: customerId },
-          data: { returnCreditBalance: { increment: surplusReturnCredit } }
-        });
-      }
-
-      const creditAmount = balanceAmount;
-      if (creditAmount > 0) {
-        await tx.customer.update({
-          where: { id: customerId },
-          data: { outstandingBalance: { increment: creditAmount } }
-        });
-      } else if (isPureReturn && returnAmount > 0) {
-        // Direct Return Credit: reduce customer's pending outstanding balance
-        const currentBal = customer.outstandingBalance || 0;
-        const creditToApply = Math.min(currentBal, returnAmount);
-        if (creditToApply > 0) {
-          await tx.customer.update({
-            where: { id: customerId },
-            data: { outstandingBalance: { decrement: creditToApply } }
-          });
-
-          // Knock off oldest unpaid bills with the return credit
-          let remCredit = creditToApply;
-          const unpaidOrders = await tx.order.findMany({
-            where: {
-              customerId,
-              paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
-              status: { not: 'CANCELLED' }
-            },
-            orderBy: { createdAt: 'asc' }
-          });
-
-          for (const uOrd of unpaidOrders) {
-            if (remCredit <= 0) break;
-            const due = uOrd.balanceAmount > 0 ? uOrd.balanceAmount : Math.max(0, uOrd.netTotal - (uOrd.paidAmount || 0));
-            if (due <= 0) continue;
-            const applyAmt = Math.min(remCredit, due);
-            const newPaid = (uOrd.paidAmount || 0) + applyAmt;
-            const newBal = due - applyAmt;
-            const newStatus = newBal <= 0 ? 'PAID' : 'PARTIAL';
-
-            await tx.order.update({
-              where: { id: uOrd.id },
-              data: {
-                paidAmount: newPaid,
-                balanceAmount: newBal,
-                paymentStatus: newStatus
-              }
-            });
-            remCredit -= applyAmt;
-          }
-        }
-      }
-
-      // 5. Process Previous Bill Clearance (Bill-to-Bill Knock-off collected on this delivery visit)
-      let totalPreviousBillCollected = 0;
-      let totalPreviousBillCashCollected = 0;
-      const settledReceipts: any[] = [];
-
-      if (Array.isArray(settlePreviousBills) && settlePreviousBills.length > 0) {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const endOfToday = new Date();
-        endOfToday.setHours(23, 59, 59, 999);
-
-        for (const prevBill of settlePreviousBills) {
-          const prevPayAmount = parseFloat(prevBill.amount);
-          if (isNaN(prevPayAmount) || prevPayAmount <= 0) continue;
-
-          const targetOrder = await tx.order.findUnique({
-            where: { id: prevBill.orderId }
-          });
-          if (!targetOrder) continue;
-
-          const currentPaid = targetOrder.paidAmount || 0;
-          const currentBal = targetOrder.balanceAmount > 0
-            ? targetOrder.balanceAmount
-            : Math.max(0, targetOrder.netTotal - currentPaid);
-          const applyAmt = Math.min(prevPayAmount, currentBal);
-          if (applyAmt <= 0) continue;
-
-          const rcptNum: string = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
-
-          const prevMethod = prevBill.paymentMethod || 'CASH';
-
-          // Create payment receipt for previous bill clearance
-          const paymentReceipt: any = await tx.customerPayment.create({
-            data: {
-              receiptNumber: rcptNum,
-              customerId,
-              amount: applyAmt,
-              paymentMethod: prevMethod,
-              notes: `Cleared Previous Bill ${targetOrder.orderNumber} during Delivery ${orderNumber}`,
-              collectedBy: lorry.driverName || 'Driver',
-              lorryId
-            }
-          });
-
-          // Create allocation link
-          await tx.billPaymentAllocation.create({
-            data: {
-              paymentId: paymentReceipt.id,
-              orderId: targetOrder.id,
-              amount: applyAmt,
-              notes: `Delivery knock-off on ${orderNumber}`
-            }
-          });
-
-          // Update previous order paid amount and balance
-          const updatedPaid = currentPaid + applyAmt;
-          const updatedBal = Math.max(0, targetOrder.netTotal - updatedPaid);
-          const updatedStatus = updatedBal <= 0 ? 'PAID' : 'PARTIAL';
-
-          await tx.order.update({
-            where: { id: targetOrder.id },
-            data: {
-              paidAmount: updatedPaid,
-              balanceAmount: updatedBal,
-              cashReceived: prevMethod === 'CASH' ? updatedPaid : targetOrder.cashReceived,
-              paymentStatus: updatedStatus
-            }
-          });
-
-          // Decrement customer outstanding balance for cleared previous bill
-          await tx.customer.update({
-            where: { id: customerId },
-            data: { outstandingBalance: { decrement: applyAmt } }
-          });
-
-          if (prevMethod === 'CASH') {
-            totalPreviousBillCashCollected += applyAmt;
-          }
-          totalPreviousBillCollected += applyAmt;
-          settledReceipts.push(paymentReceipt);
-        }
-      }
-
-      // 6. Update Loading sheet cumulative stats (Current bill cash + previous bill collected cash)
-      // Note: Only physical cash increments cashCollected so day-end physical cash handover reconciles accurately
-      const currentBillCash = isCheque ? 0 : paidAmount;
-      const totalCashFromVisit = currentBillCash + totalPreviousBillCashCollected;
-      if (activeLoading) {
-        await tx.lorryLoading.update({
-          where: { id: activeLoading.id },
-          data: {
-            totalSoldItems: { increment: orderItemsToCreate.reduce((a, b) => a + b.quantity, 0) },
-            totalFreeItems: { increment: orderItemsToCreate.reduce((a, b) => a + (b.freeQuantity || 0), 0) },
-            totalSalesAmount: { increment: netTotal },
-            cashCollected: { increment: totalCashFromVisit },
-            creditGiven: { increment: creditAmount > 0 ? creditAmount : 0 }
-          }
-        });
-      }
-
-      // 7. Auto-verify Store Visit on bill completion
-      try {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const existingVisit = await tx.customerVisit.findFirst({
-          where: {
-            customerId,
-            lorryId,
-            date: { gte: startOfToday }
-          }
-        });
-
-        if (existingVisit) {
-          await tx.customerVisit.update({
-            where: { id: existingVisit.id },
-            data: {
-              orderId: newOrder.id,
-              status: 'VERIFIED',
-              notes: existingVisit.notes ? `${existingVisit.notes} | Billed ${newOrder.orderNumber}` : `Billed ${newOrder.orderNumber}`
-            }
-          });
-        } else {
-          await tx.customerVisit.create({
-            data: {
-              customerId,
-              lorryId,
-              date: new Date(),
-              checkInTime: new Date(),
-              checkOutTime: new Date(),
-              durationMinutes: 5,
-              status: 'VERIFIED',
-              orderId: newOrder.id,
-              notes: `Order created: ${newOrder.orderNumber}`
-            }
-          });
-        }
-      } catch (visitErr) {
-        console.warn('[Visit Verify] Note:', visitErr);
-      }
-
-      // Auto-fulfill linked pre-orders if specified
-      if (Array.isArray(req.body.fulfilledPreOrderIds) && req.body.fulfilledPreOrderIds.length > 0) {
-        try {
-          await tx.preOrder.updateMany({
-            where: { id: { in: req.body.fulfilledPreOrderIds } },
-            data: {
-              status: 'FULFILLED',
-              fulfilledOrderId: newOrder.id,
-              fulfilledAt: new Date()
-            }
-          });
-        } catch (poErr) {
-          console.warn('[PreOrder Fulfill in Lorry Bill] Note:', poErr);
-        }
-      }
-
-      return {
-        ...newOrder,
-        previousBillsSettled: settledReceipts,
-        totalPreviousBillCollected
-      };
-    });
+    const orderResult = await prisma.$transaction((tx) => createLorryBillInTx(tx, lorryId, req.body));
 
     res.status(201).json(orderResult);
   } catch (error: any) {
@@ -6886,7 +6672,13 @@ app.post('/api/orders', async (req: Request, res: Response) => {
   }
 
   try {
+    // Goods promised to pre-orders cannot be sold over the counter without the admin PIN.
+    let ignoreReservations = false;
+    if (req.body.adminOverridePasscode) {
+      ignoreReservations = (await verifyAdminCreditPasscode(req.body.adminOverridePasscode)).authorized;
+    }
     const newOrder = await prisma.$transaction(async (tx) => {
+      await lockAndCheckAvailability(tx, normalizeLines(items), { pooled: true, ignoreReservations });
       let customer;
       if (!customerId || customerId === 'walk-in' || customerId === 'WALK-IN') {
         customer = await tx.customer.findUnique({ where: { code: 'WALK-IN' } });
@@ -7395,22 +7187,6 @@ app.post('/api/orders', async (req: Request, res: Response) => {
         }
       }
 
-      // Auto-fulfill linked pre-orders if specified
-      if (Array.isArray(req.body.fulfilledPreOrderIds) && req.body.fulfilledPreOrderIds.length > 0) {
-        try {
-          await tx.preOrder.updateMany({
-            where: { id: { in: req.body.fulfilledPreOrderIds } },
-            data: {
-              status: 'FULFILLED',
-              fulfilledOrderId: createdOrder.id,
-              fulfilledAt: new Date()
-            }
-          });
-        } catch (poErr) {
-          console.warn('[PreOrder Fulfill in POS Order] Note:', poErr);
-        }
-      }
-
       return {
         ...createdOrder,
         previousBillsSettled: settledReceipts
@@ -7419,7 +7195,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
     res.status(201).json(newOrder);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    sendStockError(res, error);
   }
 });
 
@@ -7502,285 +7278,7 @@ app.patch('/api/orders/:id/status', async (req: Request, res: Response) => {
   }
 });
 
-// ========================================================
-// 7.1 PRE-ORDERS / OUT-OF-STOCK ADVANCE BOOKINGS
-// ========================================================
-
-// GET all pre-orders (with filters for status, customer, route, search)
-app.get('/api/pre-orders', async (req: Request, res: Response) => {
-  try {
-    const { status, customerId, routeId, search } = req.query;
-
-    const where: any = {};
-    if (status && status !== 'ALL') {
-      where.status = status as string;
-    }
-    if (customerId) {
-      where.customerId = customerId as string;
-    }
-    if (routeId) {
-      where.customer = { routeId: routeId as string };
-    }
-    if (search && typeof search === 'string' && search.trim()) {
-      const q = search.trim();
-      where.OR = [
-        { preOrderNumber: { contains: q } },
-        { customer: { name: { contains: q } } },
-        { customer: { code: { contains: q } } },
-        { items: { some: { product: { name: { contains: q } } } } },
-        { items: { some: { product: { sku: { contains: q } } } } }
-      ];
-    }
-
-    const preOrders = await prisma.preOrder.findMany({
-      where,
-      include: {
-        customer: {
-          include: {
-            route: true
-          }
-        },
-        lorry: true,
-        items: {
-          include: {
-            product: {
-              include: {
-                lorryStocks: true
-              }
-            }
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
-
-    // Compute UI summary metadata for each pre-order
-    const formatted = preOrders.map(po => {
-      const totalItemsCount = po.items.reduce((sum, item) => sum + item.quantity, 0);
-      const totalEstimatedValue = po.items.reduce((sum, item) => sum + item.lineTotal, 0);
-      
-      // Stock availability in central warehouse
-      const hasAvailableStock = po.items.length > 0 && po.items.every(item => item.product.currentStock >= item.quantity);
-
-      return {
-        ...po,
-        totalItemsCount,
-        totalEstimatedValue,
-        hasAvailableStock
-      };
-    });
-
-    res.json(formatted);
-  } catch (error: any) {
-    console.error('Error fetching pre-orders:', error);
-    res.status(500).json({ error: error.message || 'Failed to fetch pre-orders' });
-  }
-});
-
-// GET pending pre-orders for a specific customer
-app.get('/api/customers/:id/pre-orders', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { status = 'PENDING', lorryId } = req.query;
-
-    const where: any = { customerId: id };
-    if (status && status !== 'ALL') {
-      where.status = status as string;
-    }
-
-    const preOrders = await prisma.preOrder.findMany({
-      where,
-      include: {
-        customer: true,
-        lorry: true,
-        items: {
-          include: {
-            product: {
-              include: {
-                lorryStocks: true
-              }
-            }
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
-
-    // Annotate stock availability for lorry or warehouse
-    const annotated = preOrders.map(po => {
-      let isReady = true;
-      const itemsWithStock = po.items.map(item => {
-        let availableQty = 0;
-        if (lorryId && typeof lorryId === 'string') {
-          const lStock = item.product.lorryStocks?.find(ls => ls.lorryId === lorryId);
-          availableQty = lStock?.quantity || 0;
-        } else {
-          availableQty = item.product.currentStock;
-        }
-
-        const isItemInStock = availableQty >= item.quantity;
-        if (!isItemInStock) isReady = false;
-
-        return {
-          ...item,
-          availableQty,
-          isItemInStock
-        };
-      });
-
-      return {
-        ...po,
-        items: itemsWithStock,
-        totalItemsCount: po.items.reduce((sum, item) => sum + item.quantity, 0),
-        totalEstimatedValue: po.items.reduce((sum, item) => sum + item.lineTotal, 0),
-        hasAvailableStock: isReady
-      };
-    });
-
-    res.json(annotated);
-  } catch (error: any) {
-    console.error('Error fetching customer pre-orders:', error);
-    res.status(500).json({ error: error.message || 'Failed to fetch customer pre-orders' });
-  }
-});
-
-// POST create a pre-order (from RepBilling, BillEntry, or Admin)
-app.post('/api/pre-orders', async (req: Request, res: Response) => {
-  try {
-    const { customerId, lorryId, userId, source = 'REP', notes, items } = req.body;
-
-    if (!customerId) {
-      return res.status(400).json({ error: 'Customer is required to take a pre-order.' });
-    }
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'At least one item is required for a pre-order.' });
-    }
-
-    const createdPreOrder = await prisma.$transaction(async (tx) => {
-      // 1. Generate unique sequential preOrderNumber (e.g. PRE-20261122-0001)
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const preOrderNumber = await nextDocumentNumber(tx, NUMBERS.preOrder(dateStr));
-
-      // 2. Fetch products to get accurate unit prices
-      const productIds = items.map((i: any) => i.productId);
-      const prods = await tx.product.findMany({
-        where: { id: { in: productIds } }
-      });
-      const prodMap = new Map(prods.map(p => [p.id, p]));
-
-      const preOrderItemsData = items.map((i: any) => {
-        const p = prodMap.get(i.productId);
-        const unitPrice = typeof i.unitPrice === 'number' && i.unitPrice >= 0 ? i.unitPrice : (p?.unitPrice || 0);
-        const quantity = parseInt(i.quantity, 10) || 1;
-        const lineTotal = unitPrice * quantity;
-
-        return {
-          productId: i.productId,
-          quantity,
-          unitPrice,
-          lineTotal
-        };
-      });
-
-      return tx.preOrder.create({
-        data: {
-          preOrderNumber,
-          customerId,
-          lorryId: lorryId || null,
-          userId: userId || null,
-          source: source || 'REP',
-          status: 'PENDING',
-          notes: notes ? String(notes).trim() : null,
-          items: {
-            create: preOrderItemsData
-          }
-        },
-        include: {
-          customer: {
-            include: {
-              route: true
-            }
-          },
-          lorry: true,
-          items: {
-            include: {
-              product: true
-            }
-          }
-        }
-      });
-    });
-
-    res.status(201).json(createdPreOrder);
-  } catch (error: any) {
-    console.error('Error creating pre-order:', error);
-    res.status(500).json({ error: error.message || 'Failed to create pre-order' });
-  }
-});
-
-// POST fulfill a pre-order
-app.post('/api/pre-orders/:id/fulfill', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { orderId } = req.body;
-
-    const updated = await prisma.preOrder.update({
-      where: { id },
-      data: {
-        status: 'FULFILLED',
-        fulfilledOrderId: orderId || null,
-        fulfilledAt: new Date()
-      },
-      include: {
-        customer: true,
-        items: {
-          include: { product: true }
-        }
-      }
-    });
-
-    res.json(updated);
-  } catch (error: any) {
-    console.error('Error fulfilling pre-order:', error);
-    res.status(500).json({ error: error.message || 'Failed to fulfill pre-order' });
-  }
-});
-
-// PATCH cancel a pre-order
-app.patch('/api/pre-orders/:id/cancel', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { reason } = req.body;
-
-    const existing = await prisma.preOrder.findUnique({ where: { id } });
-    if (!existing) {
-      return res.status(404).json({ error: 'Pre-order not found' });
-    }
-
-    const updatedNotes = reason
-      ? `${existing.notes ? `${existing.notes} | ` : ''}Cancelled: ${reason}`
-      : existing.notes;
-
-    const updated = await prisma.preOrder.update({
-      where: { id },
-      data: {
-        status: 'CANCELLED',
-        notes: updatedNotes
-      },
-      include: {
-        customer: true,
-        items: {
-          include: { product: true }
-        }
-      }
-    });
-
-    res.json(updated);
-  } catch (error: any) {
-    console.error('Error cancelling pre-order:', error);
-    res.status(500).json({ error: error.message || 'Failed to cancel pre-order' });
-  }
-});
+// Pre-orders: see server/preOrders.ts (registered near the top of this file).
 
 // ========================================================
 // 8. REPORTING & ANALYTICS (LORRY PERFORMANCE, ROUTES, CASH)
@@ -11815,8 +11313,16 @@ app.post('/api/supplier/pos/:id/dispatch', async (req: Request, res: Response) =
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const dispatchNumber = `DSP-${po.distributor.code}-${dateStr}-${randomSuffix}`;
 
+    // Goods promised to pre-orders cannot be dispatched without the admin PIN.
+    let ignoreReservations = false;
+    if (req.body.adminOverridePasscode) {
+      ignoreReservations = (await verifyAdminCreditPasscode(req.body.adminOverridePasscode)).authorized;
+    }
+
     // Transactional creation of dispatch & deduction from central warehouse stock
     const dispatch = await prisma.$transaction(async (tx) => {
+      await lockAndCheckAvailability(tx, normalizeLines(dispatchItemsToProcess), { ignoreReservations });
+
       // 1. Create StockDispatch
       const newDispatch = await tx.stockDispatch.create({
         data: {
@@ -11870,6 +11376,7 @@ app.post('/api/supplier/pos/:id/dispatch', async (req: Request, res: Response) =
 
     return res.status(201).json(dispatch);
   } catch (err: any) {
+    if (err instanceof StockShortfallError) return sendStockError(res, err);
     console.error('[API Supplier Dispatch] Error:', err);
     return res.status(500).json({ error: err.message });
   }

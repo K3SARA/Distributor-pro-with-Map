@@ -44,6 +44,11 @@ import {
   LorryStockTransfer,
   LorryStockTransferItem,
   PreOrder,
+  PreOrderOverview,
+  PreOrderSummary,
+  StockAvailability,
+  PaymentMethod,
+  SalesMethod,
   PreOrderItem,
   Distributor,
   DistributorMetrics,
@@ -240,7 +245,6 @@ export const LorryService = {
     latitude?: number;
     longitude?: number;
     adminOverridePasscode?: string;
-    fulfilledPreOrderIds?: string[];
   }) => api.post<Order>(`/lorries/${id}/bills`, payload).then(r => r.data),
   settleLorry: (id: string, payload: {
     loadingId: string;
@@ -347,7 +351,6 @@ export const OrderService = {
     lorryId?: string;
     settlePreviousBills?: { orderId: string; amount: number; paymentMethod?: string }[];
     adminOverridePasscode?: string;
-    fulfilledPreOrderIds?: string[];
   }) => api.post<Order>('/orders', payload).then(r => r.data),
   updateStatus: (id: string, status: string) =>
     api.patch<Order>(`/orders/${id}/status`, { status }).then(r => r.data)
@@ -880,22 +883,45 @@ export const LorryTransferService = {
 };
 
 export const PreOrderService = {
-  getAll: (params?: { status?: string; customerId?: string; search?: string; routeId?: string }) =>
+  /** Pre-orders, newest first. Reps get only their own. */
+  getAll: (params?: { status?: string; lorryId?: string; date?: string; search?: string; legacy?: '1' }) =>
     api.get<PreOrder[]>('/pre-orders', { params }).then(r => r.data),
-  getByCustomer: (customerId: string, status?: string) =>
-    api.get<PreOrder[]>(`/customers/${customerId}/pre-orders`, { params: { status } }).then(r => r.data),
+  /** Stock left for pre-orders per product (warehouse stock minus waiting pre-orders). */
+  availability: () => api.get<StockAvailability[]>('/products/availability').then(r => r.data),
   create: (payload: {
     customerId: string;
     lorryId?: string;
-    userId?: string;
-    source?: 'REP' | 'OFFICE';
+    paymentMethod: PaymentMethod;
     notes?: string;
-    items: { productId: string; quantity: number; unitPrice?: number }[];
+    items: { productId: string; quantity: number; freeQuantity: number; unitPrice: number }[];
   }) => api.post<PreOrder>('/pre-orders', payload).then(r => r.data),
-  fulfill: (id: string, payload?: { orderId?: string }) =>
-    api.post<PreOrder>(`/pre-orders/${id}/fulfill`, payload).then(r => r.data),
   cancel: (id: string, reason?: string) =>
     api.patch<PreOrder>(`/pre-orders/${id}/cancel`, { reason }).then(r => r.data),
+  overview: () => api.get<PreOrderOverview>('/pre-orders/overview').then(r => r.data),
+  summary: (lorryId: string) =>
+    api.get<PreOrderSummary>('/pre-orders/summary', { params: { lorryId } }).then(r => r.data),
+  load: (lorryId: string, preOrderIds?: string[]) =>
+    api.post<{ bills: number; units: number; loading: { loadingNumber: string } }>('/pre-orders/load', { lorryId, preOrderIds }).then(r => r.data),
+  loaded: (lorryId: string) =>
+    api.get<{ preOrders: PreOrder[]; onLorry: Record<string, { quantity: number; freeQuantity: number }> }>('/pre-orders/loaded', { params: { lorryId } }).then(r => r.data),
+  confirm: (id: string, payload: {
+    lines: { productId: string; deliveredQty: number; deliveredFreeQty: number }[];
+    paymentMethod: PaymentMethod;
+    returnTo: 'WAREHOUSE' | 'LORRY';
+    chequeNumber?: string;
+    bankName?: string;
+    adminOverridePasscode?: string;
+  }) => api.post<{ preOrder: PreOrder; order: Order; alreadyConfirmed: boolean }>(`/pre-orders/${id}/confirm`, payload).then(r => r.data),
+  reject: (id: string, payload: { returnTo: 'WAREHOUSE' | 'LORRY'; reason?: string }) =>
+    api.post<PreOrder>(`/pre-orders/${id}/reject`, payload).then(r => r.data),
+};
+
+export const SalesMethodService = {
+  /** The selling method that applies to the signed-in user. */
+  get: () => api.get<{ method: SalesMethod }>('/sales-method').then(r => r.data.method),
+  /** Sets a distributor's method; null follows the system default. */
+  setForDistributor: (distributorId: string, salesMethod: SalesMethod | null) =>
+    api.patch(`/distributors/${distributorId}/sales-method`, { salesMethod }).then(r => r.data),
 };
 
 export const RepAttendanceService = {

@@ -168,17 +168,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Pending Pre-Orders Alert Banner */}
       {pendingPreOrdersCount > 0 && (
-        <div className="p-3.5 bg-indigo-50/80 border border-indigo-200/90 rounded-3xl flex items-center justify-between gap-3 animate-fadeIn shadow-2xs">
+        <div className="p-3.5 bg-white border border-slate-200/80 rounded-3xl flex items-center justify-between gap-3 animate-fadeIn shadow-2xs">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#EAF4EE] text-[#0E5530] flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
             <div>
               <span className="text-xs font-bold text-slate-900 block">
-                {pendingPreOrdersCount} Customer Pre-Order{pendingPreOrdersCount > 1 ? 's' : ''} Awaiting Fulfillment
+                {pendingPreOrdersCount} pre-order{pendingPreOrdersCount > 1 ? 's' : ''} waiting to load
               </span>
               <span className="text-[11px] text-slate-500">
-                Booked out-of-stock items ready to convert to sales bills as new stock arrives.
+                Load them onto the lorries from the Pre-Orders page.
               </span>
             </div>
           </div>
@@ -186,9 +186,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <button
               type="button"
               onClick={onNavigateToPreOrders}
-              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1 shrink-0 cursor-pointer"
+              className="px-3 py-1.5 bg-[#0E5530] hover:bg-[#0A4225] active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1 shrink-0 cursor-pointer"
             >
-              <span>View Bookings</span>
+              <span>Open Pre-Orders</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}

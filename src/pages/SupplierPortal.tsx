@@ -31,8 +31,9 @@ import {
   EyeOff,
   KeyRound
 } from 'lucide-react';
-import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService } from '../services/api';
-import { User, Supplier, Distributor, DistributorMetrics, DistributorPO } from '../types';
+import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService, SalesMethodService } from '../services/api';
+import { User, Supplier, Distributor, DistributorMetrics, DistributorPO, SalesMethod } from '../types';
+import { SellingMethodToggle } from '../components/SellingMethodToggle';
 import { useCurrency } from '../context/CurrencyContext';
 import { DistributorPerformance } from './DistributorPerformance';
 import { DistributorComparativeLeaderboard } from '../components/DistributorComparativeLeaderboard';
@@ -55,6 +56,19 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
   // Multi-Tenant Distributors (Max 8 Capacity) & POs State
   const [distributors, setDistributors] = useState<Distributor[]>([]);
+  const [methodSaving, setMethodSaving] = useState<string | null>(null);
+
+  const handleSalesMethodChange = async (dist: Distributor, method: SalesMethod) => {
+    setMethodSaving(dist.id);
+    try {
+      await SalesMethodService.setForDistributor(dist.id, method);
+      setDistributors(prev => prev.map(d => (d.id === dist.id ? { ...d, salesMethod: method } : d)));
+    } catch (err: any) {
+      alert(err?.response?.data?.error || 'Could not change the selling method.');
+    } finally {
+      setMethodSaving(null);
+    }
+  };
   const [distributorMetrics, setDistributorMetrics] = useState<DistributorMetrics | null>(null);
   const [distributorPOs, setDistributorPOs] = useState<DistributorPO[]>([]);
   const [selectedStockDistributor, setSelectedStockDistributor] = useState<Distributor | null>(null);
@@ -1097,6 +1111,12 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                       })()}
                     </div>
                   </div>
+
+                  <SellingMethodToggle
+                    value={dist.salesMethod || 'ON_DELIVERY'}
+                    busy={methodSaving === dist.id}
+                    onChange={m => handleSalesMethodChange(dist, m)}
+                  />
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span className="text-slate-400 text-[11px]">

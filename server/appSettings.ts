@@ -79,7 +79,9 @@ export const defaultSettings = {
   defaultCurrency: 'LKR',
   defaultCreditLimit: 50000,
   lowStockThreshold: 10,
-  maxCreditDays: 30
+  maxCreditDays: 30,
+  /** Selling method for users with no distributor, or a distributor with none set: ON_DELIVERY | PRE_ORDER. */
+  defaultSalesMethod: 'ON_DELIVERY'
   // adminCreditPasscodeHash: scrypt hash of the credit-override PIN. There is no default PIN:
   // an admin must choose one at first-run setup.
 };

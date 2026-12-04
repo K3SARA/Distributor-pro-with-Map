@@ -76,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'manufacturing', label: 'Manufacturing & BOM', icon: Factory, badge: 'Production', badgeTone: 'inward' },
         { id: 'lorry-loading', label: 'Morning Lorry Load', icon: Truck, badge: 'Step 2', badgeTone: 'step' },
         { id: 'bill-entry', label: 'Office Bill Entry', icon: Receipt, badge: 'Step 3', badgeTone: 'step' },
-        { id: 'pre-orders', label: 'Pre-Orders & Bookings', icon: Clock, badge: 'Bookings', badgeTone: 'pnl' },
+        { id: 'pre-orders', label: 'Pre-Orders', icon: Clock },
         { id: 'lorry-settlement', label: 'Day Settlement', icon: RotateCcw, badge: 'Step 4', badgeTone: 'step' }
       ]
     },
