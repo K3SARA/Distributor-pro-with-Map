@@ -896,3 +896,9 @@ model AppSetting {
   key   String @id
   value String
 }
+
+/// Counter per document-number sequence (e.g. "ORDER-20261203"), incremented atomically by server/numbering.ts.
+model NumberSequence {
+  key   String @id
+  value Int
+}

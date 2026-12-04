@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { prisma } from './prisma';
 import { loadSettings, getSettings, saveSettings, SUPPLIER_BRAND, rebrandLegacyCompanyDetails } from './appSettings';
+import { nextDocumentNumber, ensureNumberingTable, NUMBERS } from './numbering';
 import {
   requireAuth,
   hashPassword,
@@ -232,16 +233,7 @@ async function verifyAdminCreditPasscode(passcode: string | undefined): Promise<
 
 // Auto-generate unique Employee sequence numbers (EMP-001, EMP-002...)
 async function generateNextEmployeeNumber(): Promise<string> {
-  const allEmployees = await prisma.employee.findMany({ select: { employeeNumber: true } });
-  let maxNum = 0;
-  for (const emp of allEmployees) {
-    const match = emp.employeeNumber.match(/(\d+)$/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      if (num > maxNum) maxNum = num;
-    }
-  }
-  return `EMP-${(maxNum + 1).toString().padStart(3, '0')}`;
+  return nextDocumentNumber(prisma, NUMBERS.employee);
 }
 
 // Auto-detect and sync sales reps and lorry drivers from fleet into staff directory
@@ -1267,8 +1259,7 @@ async function getOrLinkRepEmployee(userId?: string, lorryId?: string) {
       }
     }
 
-    const count = await prisma.employee.count();
-    const empNum = `EMP-${String(count + 1).padStart(3, '0')}`;
+    const empNum = await nextDocumentNumber(prisma, NUMBERS.employee);
 
     employee = await prisma.employee.create({
       data: {
@@ -3094,8 +3085,7 @@ app.post('/api/suppliers', async (req: Request, res: Response) => {
 
     let supplierCode = code?.trim()?.toUpperCase();
     if (!supplierCode) {
-      const count = await prisma.supplier.count();
-      supplierCode = `SUP-${String(count + 1).padStart(3, '0')}`;
+      supplierCode = await nextDocumentNumber(prisma, NUMBERS.supplier);
     }
 
     const supplier = await prisma.supplier.create({
@@ -3299,14 +3289,7 @@ app.post('/api/purchase-orders', async (req: Request, res: Response) => {
 
       // Auto-generate PO / GRN number
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.purchaseOrder.count({
-        where: {
-          createdAt: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0))
-          }
-        }
-      });
-      const orderNumber = `GRN-${dateStr}-${String(countToday + 1).padStart(4, '0')}`;
+      const orderNumber = await nextDocumentNumber(tx, NUMBERS.goodsReceived(dateStr));
 
       // 1. Create Purchase Order / GRN
       const createdPO = await tx.purchaseOrder.create({
@@ -4352,14 +4335,7 @@ app.post('/api/lorries/:id/load', async (req: Request, res: Response) => {
 
       // Generate Loading Number (e.g. LOAD-20261030-001)
       const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.lorryLoading.count({
-        where: {
-          createdAt: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0))
-          }
-        }
-      });
-      const loadingNumber = `LOAD-${todayStr}-${(countToday + 1).toString().padStart(3, '0')}`;
+      const loadingNumber = await nextDocumentNumber(tx, NUMBERS.loading(todayStr));
 
       // Check warehouse stock availability
       for (const item of items) {
@@ -5046,20 +5022,10 @@ app.post('/api/lorries/:id/bills', async (req: Request, res: Response) => {
 
       // Order number
       const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.order.count({
-        where: {
-          createdAt: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0))
-          }
-        }
-      });
       const isPureReturn = (!Array.isArray(items) || items.length === 0) && returnAmount > 0;
       const isExchangeOrder = Boolean(req.body.isExchangeOrder) || ((Array.isArray(items) && items.length > 0) && (Array.isArray(returnItems) && returnItems.length > 0));
-      const orderNumber = isPureReturn
-        ? `RET-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`
-        : (isExchangeOrder
-          ? `EXC-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`
-          : `ORD-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`);
+      const orderKind = isPureReturn ? 'RET' : (isExchangeOrder ? 'EXC' : 'ORD');
+      const orderNumber = await nextDocumentNumber(tx, NUMBERS.order(orderKind, todayStr));
 
       // 3. Create Order
       const newOrder = await tx.order.create({
@@ -5113,10 +5079,7 @@ app.post('/api/lorries/:id/bills', async (req: Request, res: Response) => {
         startOfToday.setHours(0, 0, 0, 0);
         const endOfToday = new Date();
         endOfToday.setHours(23, 59, 59, 999);
-        const countTodayRcpt = await tx.customerPayment.count({
-          where: { createdAt: { gte: startOfToday, lte: endOfToday } }
-        });
-        const rcptNum = `RCPT-${todayStr}-${(countTodayRcpt + 1).toString().padStart(4, '0')}`;
+        const rcptNum = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
 
         const chqPayment = await tx.customerPayment.create({
           data: {
@@ -5237,10 +5200,7 @@ app.post('/api/lorries/:id/bills', async (req: Request, res: Response) => {
           const applyAmt = Math.min(prevPayAmount, currentBal);
           if (applyAmt <= 0) continue;
 
-          const countTodayRcpt = await tx.customerPayment.count({
-            where: { createdAt: { gte: startOfToday, lte: endOfToday } }
-          });
-          const rcptNum: string = `RCPT-${todayStr}-${(countTodayRcpt + settledReceipts.length + 1).toString().padStart(4, '0')}`;
+          const rcptNum: string = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
 
           const prevMethod = prevBill.paymentMethod || 'CASH';
 
@@ -5636,10 +5596,7 @@ app.post('/api/lorries/transfer-stock', async (req: Request, res: Response) => {
 
       // Generate Transfer Number (e.g. TRF-20261120-001)
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.lorryStockTransfer.count({
-        where: { createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } }
-      });
-      const transferNumber = `TRF-${dateStr}-${(countToday + 1).toString().padStart(3, '0')}`;
+      const transferNumber = await nextDocumentNumber(tx, NUMBERS.transfer(dateStr));
 
       // Create Transfer Header Record
       const transfer = await tx.lorryStockTransfer.create({
@@ -6051,8 +6008,7 @@ app.post('/api/customers', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Name, Phone, and Delivery Address are required.' });
     }
 
-    const count = await prisma.customer.count();
-    const code = `CUST-${(count + 1).toString().padStart(3, '0')}`;
+    const code = await nextDocumentNumber(prisma, NUMBERS.customer);
 
     const customer = await prisma.customer.create({
       data: {
@@ -6319,15 +6275,7 @@ app.post('/api/customers/:id/payments', async (req: Request, res: Response) => {
     const endOfToday = new Date(today);
     endOfToday.setHours(23, 59, 59, 999);
 
-    const countToday = await prisma.customerPayment.count({
-      where: {
-        createdAt: {
-          gte: startOfToday,
-          lte: endOfToday
-        }
-      }
-    });
-    const receiptNumber = `RCPT-${dateStr}-${(countToday + 1).toString().padStart(4, '0')}`;
+    const receiptNumber = await nextDocumentNumber(prisma, NUMBERS.receipt(dateStr));
 
     // Execute in transaction: create payment receipt, create allocations, update bill balances, decrement customer balance
     const result = await prisma.$transaction(async (tx) => {
@@ -7217,20 +7165,10 @@ app.post('/api/orders', async (req: Request, res: Response) => {
       }
 
       const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.order.count({
-        where: {
-          createdAt: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0))
-          }
-        }
-      });
       const isPureReturn = (!Array.isArray(items) || items.length === 0) && returnAmount > 0;
       const isExchangeOrder = Boolean(req.body.isExchangeOrder) || ((Array.isArray(items) && items.length > 0) && (Array.isArray(returnItems) && returnItems.length > 0));
-      const orderNumber = isPureReturn
-        ? `RET-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`
-        : (isExchangeOrder
-          ? `EXC-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`
-          : `ORD-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`);
+      const orderKind = isPureReturn ? 'RET' : (isExchangeOrder ? 'EXC' : 'ORD');
+      const orderNumber = await nextDocumentNumber(tx, NUMBERS.order(orderKind, todayStr));
 
       const createdOrder = await tx.order.create({
         data: {
@@ -7278,10 +7216,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
         startOfToday.setHours(0, 0, 0, 0);
         const endOfToday = new Date();
         endOfToday.setHours(23, 59, 59, 999);
-        const countTodayRcpt = await tx.customerPayment.count({
-          where: { createdAt: { gte: startOfToday, lte: endOfToday } }
-        });
-        const rcptNum = `RCPT-${todayStr}-${(countTodayRcpt + 1).toString().padStart(4, '0')}`;
+        const rcptNum = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
 
         const chqPayment = await tx.customerPayment.create({
           data: {
@@ -7373,10 +7308,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
           const applyAmt = Math.min(prevPayAmount, currentBal);
           if (applyAmt <= 0) continue;
 
-          const countTodayRcpt = await tx.customerPayment.count({
-            where: { createdAt: { gte: startOfToday, lte: endOfToday } }
-          });
-          const rcptNum: string = `RCPT-${todayStr}-${(countTodayRcpt + settledReceipts.length + 1).toString().padStart(4, '0')}`;
+          const rcptNum: string = await nextDocumentNumber(tx, NUMBERS.receipt(todayStr));
 
           const paymentReceipt: any = await tx.customerPayment.create({
             data: {
@@ -7727,16 +7659,7 @@ app.post('/api/pre-orders', async (req: Request, res: Response) => {
     const createdPreOrder = await prisma.$transaction(async (tx) => {
       // 1. Generate unique sequential preOrderNumber (e.g. PRE-20261122-0001)
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const countToday = await tx.preOrder.count({
-        where: {
-          createdAt: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0)),
-            lte: new Date(new Date().setHours(23, 59, 59, 999))
-          }
-        }
-      });
-      const seq = String(countToday + 1).padStart(4, '0');
-      const preOrderNumber = `PRE-${dateStr}-${seq}`;
+      const preOrderNumber = await nextDocumentNumber(tx, NUMBERS.preOrder(dateStr));
 
       // 2. Fetch products to get accurate unit prices
       const productIds = items.map((i: any) => i.productId);
@@ -9587,15 +9510,7 @@ app.post('/api/expenses', async (req: Request, res: Response) => {
 
     const expenseDate = date ? new Date(date) : new Date();
     const todayStr = expenseDate.toISOString().slice(0, 10).replace(/-/g, '');
-    const countToday = await prisma.expense.count({
-      where: {
-        date: {
-          gte: new Date(new Date(expenseDate).setHours(0, 0, 0, 0)),
-          lte: new Date(new Date(expenseDate).setHours(23, 59, 59, 999))
-        }
-      }
-    });
-    const expenseNumber = `EXP-${todayStr}-${(countToday + 1).toString().padStart(4, '0')}`;
+    const expenseNumber = await nextDocumentNumber(prisma, NUMBERS.expense(todayStr));
 
     // Auto-link active loading if lorryId is specified without loadingId
     let finalLoadingId = loadingId || null;
@@ -9774,8 +9689,7 @@ app.post('/api/manufacturing/recipes', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Recipe name, target finished product, and at least 1 raw material / component are required.' });
     }
 
-    const count = await prisma.recipe.count();
-    const code = `BOM-${(count + 1).toString().padStart(3, '0')}`;
+    const code = await nextDocumentNumber(prisma, NUMBERS.recipe);
 
     const recipe = await prisma.recipe.create({
       data: {
@@ -9954,15 +9868,7 @@ app.post('/api/manufacturing/production-runs', async (req: Request, res: Respons
     // Generate batch number BATCH-YYYYMMDD-XXXX
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
-    const countToday = await prisma.productionRun.count({
-      where: {
-        createdAt: {
-          gte: new Date(new Date().setHours(0, 0, 0, 0)),
-          lte: new Date(new Date().setHours(23, 59, 59, 999))
-        }
-      }
-    });
-    const batchNumber = `BATCH-${dateStr}-${(countToday + 1).toString().padStart(4, '0')}`;
+    const batchNumber = await nextDocumentNumber(prisma, NUMBERS.productionBatch(dateStr));
 
     // Calculate component quantities and costs
     let totalRawMaterialCost = 0;
@@ -10318,8 +10224,7 @@ app.post('/api/hr/employees', async (req: Request, res: Response) => {
     }
 
     // Auto-generate employee number EMP-001, EMP-002...
-    const countTotal = await prisma.employee.count();
-    const employeeNumber = `EMP-${(countTotal + 1).toString().padStart(3, '0')}`;
+    const employeeNumber = await nextDocumentNumber(prisma, NUMBERS.employee);
 
     const newEmployee = await prisma.employee.create({
       data: {
@@ -10639,8 +10544,7 @@ app.post('/api/hr/advances', async (req: Request, res: Response) => {
     const employee = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId } });
 
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const countTotal = await prisma.salaryAdvance.count();
-    const advanceNumber = `ADV-${todayStr}-${(countTotal + 1).toString().padStart(4, '0')}`;
+    const advanceNumber = await nextDocumentNumber(prisma, NUMBERS.salaryAdvance(todayStr));
     const advanceDate = date ? new Date(date) : new Date();
 
     const result = await prisma.$transaction(async (tx) => {
@@ -10661,14 +10565,7 @@ app.post('/api/hr/advances', async (req: Request, res: Response) => {
 
       // 2. WIRED TO WHOLE APP: Auto-create Expense entry under SALARIES so cash outflow is tracked immediately
       if (syncToExpense) {
-        const countExpensesToday = await tx.expense.count({
-          where: {
-            createdAt: {
-              gte: new Date(new Date().setHours(0, 0, 0, 0))
-            }
-          }
-        });
-        const expenseNumber = `EXP-${todayStr}-${(countExpensesToday + 1).toString().padStart(4, '0')}`;
+        const expenseNumber = await nextDocumentNumber(tx, NUMBERS.expense(todayStr));
 
         await tx.expense.create({
           data: {
@@ -10917,8 +10814,7 @@ app.post('/api/hr/payroll/generate', async (req: Request, res: Response) => {
     const netPayable = Math.max(0, grossEarnings - totalDeductions);
 
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const countTotal = await prisma.payroll.count();
-    const payslipNumber = `PAY-${parsedYear}${parsedMonth.toString().padStart(2, '0')}-${(countTotal + 1).toString().padStart(4, '0')}`;
+    const payslipNumber = await nextDocumentNumber(prisma, NUMBERS.payslip(`${parsedYear}${parsedMonth.toString().padStart(2, '0')}`));
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Create Payroll record
@@ -10966,14 +10862,7 @@ app.post('/api/hr/payroll/generate', async (req: Request, res: Response) => {
 
       // 3. WIRED TO WHOLE APP: Auto-create business Expense if PAID
       if (paymentStatus === 'PAID' && syncToExpense && netPayable > 0) {
-        const countTodayExp = await tx.expense.count({
-          where: {
-            createdAt: {
-              gte: new Date(new Date().setHours(0, 0, 0, 0))
-            }
-          }
-        });
-        const expenseNumber = `EXP-${dateStr}-${(countTodayExp + 1).toString().padStart(4, '0')}`;
+        const expenseNumber = await nextDocumentNumber(tx, NUMBERS.expense(dateStr));
 
         const createdExpense = await tx.expense.create({
           data: {
@@ -11045,12 +10934,7 @@ app.put('/api/hr/payroll/:id/status', async (req: Request, res: Response) => {
       // If transitioning to PAID and no expense exists yet, create OPEX record
       if (status === 'PAID' && !existing.expenseId && existing.netPayable > 0) {
         const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const countTodayExp = await tx.expense.count({
-          where: {
-            createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) }
-          }
-        });
-        const expenseNumber = `EXP-${dateStr}-${(countTodayExp + 1).toString().padStart(4, '0')}`;
+        const expenseNumber = await nextDocumentNumber(tx, NUMBERS.expense(dateStr));
 
         const createdExpense = await tx.expense.create({
           data: {
@@ -12372,6 +12256,7 @@ async function rebrandSeededSupplier() {
 // Settings and the login-token secret come from the database, so load them before serving requests.
 async function startServer() {
   await initAuthSecret();
+  await ensureNumberingTable();
   await loadSettings(s => rebrandLegacyCompanyDetails(migrateLegacyPin(s)));
   await rebrandSeededSupplier();
 
