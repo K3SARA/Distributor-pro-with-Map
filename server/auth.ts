@@ -4,6 +4,7 @@ import * as path from 'path';
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from './prisma';
 import { readStoredValue, writeStoredValue } from './appSettings';
+import { runInScope, runUnscoped } from './tenancy';
 
 // ========================================================
 // PASSWORD HASHING (scrypt, built into Node — no native deps)
@@ -292,15 +293,21 @@ const SETUP_ALLOWED_PATHS = new Set(['/api/auth/first-run']);
  * which roles may call the endpoint. Endpoints matching no rule are open to any
  * signed-in user.
  */
-const ROLE_RULES: Array<{ prefix: string; methods?: string[]; roles: Role[] }> = [
-  { prefix: '/api/database', roles: ['ADMIN'] },
-  { prefix: '/api/backup', roles: ['ADMIN'] },
+const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; roles: Role[] }> = [
+  // Head office (the SUPPLIER login): whole-database jobs, buying, manufacturing and the catalog.
+  { prefix: '/api/database', roles: ['SUPPLIER'] },
+  { prefix: '/api/backup', roles: ['SUPPLIER'] },
+  { prefix: '/api/suppliers', roles: ['SUPPLIER'] },
+  { prefix: '/api/purchase-orders', roles: ['SUPPLIER'] },
+  { prefix: '/api/manufacturing', roles: ['SUPPLIER'] },
+  { prefix: '/api/products/bulk-import', roles: ['SUPPLIER'] },
+  // Offices may still correct their own branch stock counts.
+  { prefix: '/api/products', methods: ['POST', 'PUT', 'DELETE'], except: /\/stock-adjust$/, roles: ['SUPPLIER'] },
   { prefix: '/api/settings', methods: ['PUT', 'POST', 'PATCH', 'DELETE'], roles: ['ADMIN'] },
   { prefix: '/api/users', roles: ['ADMIN', 'DISTRIBUTOR'] },
-  { prefix: '/api/distributors/comparison', roles: ['ADMIN', 'SUPPLIER', 'DISTRIBUTOR'] },
-  { prefix: '/api/distributors', roles: ['ADMIN', 'SUPPLIER'] },
-  { prefix: '/api/supplier-portal', roles: ['ADMIN', 'SUPPLIER'] },
-  { prefix: '/api/supplier/', roles: ['ADMIN', 'SUPPLIER'] }
+  { prefix: '/api/distributors', roles: ['SUPPLIER'] },
+  { prefix: '/api/supplier-portal', roles: ['SUPPLIER'] },
+  { prefix: '/api/supplier/', roles: ['SUPPLIER'] }
 ];
 
 function matchesPrefix(reqPath: string, prefix: string): boolean {
@@ -312,9 +319,17 @@ function allowedRoles(method: string, reqPath: string): Role[] | null {
   for (const rule of ROLE_RULES) {
     if (!matchesPrefix(reqPath, rule.prefix)) continue;
     if (rule.methods && !rule.methods.includes(method)) continue;
+    if (rule.except && rule.except.test(reqPath)) continue;
     return rule.roles;
   }
   return null;
+}
+
+export const NOT_LINKED_MESSAGE = 'Your account is not linked to a distributor. Ask head office to link it.';
+
+/** Office users and reps must belong to a distributor; head office (SUPPLIER) does not. */
+export function needsDistributor(role: string): boolean {
+  return role !== 'SUPPLIER';
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -382,7 +397,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
 
-    return next();
+    // Head office sees every distributor; everyone else is limited to their own.
+    if (authUser.role === 'SUPPLIER') return runUnscoped(() => next());
+    if (!authUser.distributorId) {
+      return res.status(403).json({ error: NOT_LINKED_MESSAGE, code: 'NO_DISTRIBUTOR' });
+    }
+    return runInScope({ distributorId: authUser.distributorId, userId: authUser.id, role: authUser.role }, () => next());
   } catch (err) {
     console.error('[Auth] Failed to authenticate request:', err);
     return res.status(500).json({ error: 'Authentication check failed' });

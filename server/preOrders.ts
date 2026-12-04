@@ -4,6 +4,8 @@ import { prisma } from './prisma';
 import { getSettings } from './appSettings';
 import { nextDocumentNumber, NUMBERS, dateStamp } from './numbering';
 import { lockAndCheckAvailability, normalizeLines, availabilityList, StockLine } from './stock';
+import { readStock } from './branchStock';
+import { assertOwned } from './ownership';
 import { loadLorryInTx, unloadLorryInTx } from './lorryOps';
 
 // ========================================================
@@ -252,7 +254,7 @@ export function registerPreOrderRoutes(app: Express, deps: PreOrderDeps) {
           const e = byProduct.get(it.productId) || {
             productId: it.productId, name: it.product.name, sku: it.product.sku, unit: it.product.unit,
             quantity: 0, freeQuantity: 0, bills: 0, value: 0,
-            inStock: it.product.currentStock, freeInStock: it.product.freeStock
+            inStock: 0, freeInStock: 0
           };
           e.quantity += it.quantity;
           e.freeQuantity += it.freeQuantity;
@@ -260,6 +262,12 @@ export function registerPreOrderRoutes(app: Express, deps: PreOrderDeps) {
           e.value += it.lineTotal;
           byProduct.set(it.productId, e);
         }
+      }
+      const stock = await readStock(prisma, [...byProduct.keys()]);
+      for (const e of byProduct.values()) {
+        const s = stock.get(e.productId);
+        e.inStock = s?.stock || 0;
+        e.freeInStock = s?.free || 0;
       }
       const items = [...byProduct.values()]
         .map(e => ({ ...e, short: Math.max(0, e.quantity - e.inStock), shortFree: Math.max(0, e.freeQuantity - e.freeInStock) }))
@@ -307,6 +315,7 @@ export function registerPreOrderRoutes(app: Express, deps: PreOrderDeps) {
       const { customerId, items, paymentMethod, notes } = req.body || {};
       if (!customerId) return res.status(400).json({ error: 'Choose a customer.' });
       const lorryId = u.role === 'REP' ? u.lorryId : (req.body.lorryId || null);
+      await assertOwned('lorry', lorryId);
       if (!lorryId) {
         return res.status(400).json({
           error: u.role === 'REP' ? 'No lorry is assigned to you. Ask the office to assign one.' : 'Choose the lorry that will deliver this order.'
@@ -346,6 +355,7 @@ export function registerPreOrderRoutes(app: Express, deps: PreOrderDeps) {
     try {
       const u = authOf(req);
       const { items, paymentMethod, notes, lorryId } = req.body || {};
+      await assertOwned('lorry', lorryId);
       const updated = await prisma.$transaction(async (tx) => {
         const po = await tx.preOrder.findUnique({ where: { id: req.params.id } });
         if (!po || po.mode !== 'RESERVATION') throw Object.assign(new Error('Pre-order not found.'), { status: 404 });

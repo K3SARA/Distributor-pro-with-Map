@@ -19,11 +19,9 @@ import { Customers } from './pages/Customers';
 import { Reports } from './pages/Reports';
 import { ProfitAndLoss } from './pages/ProfitAndLoss';
 import { DistributorPerformance } from './pages/DistributorPerformance';
-import { Suppliers } from './pages/Suppliers';
 import { Expenses } from './pages/Expenses';
 import { Settings } from './pages/Settings';
 import { Cheques } from './pages/Cheques';
-import { Manufacturing } from './pages/Manufacturing';
 import { HrPayroll } from './pages/HrPayroll';
 import { Login } from './pages/Login';
 import { RepMobilePortal } from './pages/RepMobilePortal';
@@ -212,9 +210,7 @@ export const AppContent: React.FC = () => {
             <DistributorPortal user={currentUser} onLogout={handleLogout} />
           )}
 
-          {currentTab === 'suppliers' && <Suppliers />}
 
-          {currentTab === 'manufacturing' && <Manufacturing />}
 
           {currentTab === 'lorry-loading' && <LorryLoading />}
 

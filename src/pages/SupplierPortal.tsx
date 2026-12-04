@@ -29,7 +29,10 @@ import {
   X,
   Eye,
   EyeOff,
-  KeyRound
+  KeyRound,
+  Boxes,
+  Factory,
+  Cloud
 } from 'lucide-react';
 import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService, SalesMethodService } from '../services/api';
 import { User, Supplier, Distributor, DistributorMetrics, DistributorPO, SalesMethod } from '../types';
@@ -39,6 +42,10 @@ import { DistributorPerformance } from './DistributorPerformance';
 import { DistributorComparativeLeaderboard } from '../components/DistributorComparativeLeaderboard';
 import { BranchStockBreakdownModal } from '../components/BranchStockBreakdownModal';
 import { BRAND } from '../config/brand';
+import { Inventory } from './Inventory';
+import { Manufacturing } from './Manufacturing';
+import { Suppliers } from './Suppliers';
+import { BackupPanel } from '../components/BackupPanel';
 
 interface SupplierPortalProps {
   user: User;
@@ -49,7 +56,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<SupplierPortalDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP'>('OVERVIEW');
   const [performanceSubView, setPerformanceSubView] = useState<'LEADERBOARD' | 'FLEET_ANALYTICS'>('LEADERBOARD');
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(user.supplierId || '');
@@ -570,6 +577,27 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <Award className="w-4 h-4" />
             <span>Distributor Performance</span>
           </button>
+
+          {([
+            { id: 'WAREHOUSE', label: 'Head Office Warehouse', Icon: Boxes },
+            { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
+            { id: 'SUPPLIERS', label: 'Suppliers & GRN', Icon: Building2 },
+            { id: 'BACKUP', label: 'Backup', Icon: Cloud }
+          ] as const).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === id
+                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500 font-medium">
@@ -1504,6 +1532,11 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             )}
           </div>
         )}
+        {/* Head office work: catalog and warehouse, manufacturing, outside suppliers, backups */}
+        {activeTab === 'WAREHOUSE' && <Inventory currentUser={user} />}
+        {activeTab === 'MANUFACTURING' && <Manufacturing />}
+        {activeTab === 'SUPPLIERS' && <Suppliers />}
+        {activeTab === 'BACKUP' && <BackupPanel onChanged={() => loadData()} />}
       </main>
 
       {/* 4. DISPATCH STOCK MODAL */}

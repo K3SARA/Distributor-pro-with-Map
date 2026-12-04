@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { nextDocumentNumber, NUMBERS, dateStamp } from './numbering';
 import { CheckOptions, lockAndCheckAvailability, normalizeLines } from './stock';
+import { changeStock } from './branchStock';
 
 // ========================================================
 // LORRY LOADING AND UNLOADING (warehouse <-> lorry), inside the caller's transaction.
@@ -66,13 +67,7 @@ export async function loadLorryInTx(tx: Db, input: LoadInput) {
     totalLoadedUnits += qty + freeQty;
 
     // 1. Warehouse stock out
-    await tx.product.update({
-      where: { id: productId },
-      data: {
-        currentStock: qty > 0 ? { decrement: qty } : undefined,
-        freeStock: freeQty > 0 ? { decrement: freeQty } : undefined
-      }
-    });
+    await changeStock(tx, productId, { stock: -qty, free: -freeQty });
     if (qty > 0) {
       await tx.stockMovement.create({
         data: {
@@ -174,13 +169,7 @@ export async function unloadLorryInTx(tx: Db, input: UnloadInput) {
         freeQuantity: freeQty > 0 ? { decrement: freeQty } : undefined
       }
     });
-    await tx.product.update({
-      where: { id: productId },
-      data: {
-        currentStock: qty > 0 ? { increment: qty } : undefined,
-        freeStock: freeQty > 0 ? { increment: freeQty } : undefined
-      }
-    });
+    await changeStock(tx, productId, { stock: qty, free: freeQty });
     if (qty > 0) {
       await tx.stockMovement.create({
         data: {

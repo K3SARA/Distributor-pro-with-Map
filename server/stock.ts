@@ -1,9 +1,10 @@
 import { Prisma } from '@prisma/client';
+import { lockStock, readStock } from './branchStock';
 
 // ========================================================
 // WAREHOUSE AVAILABILITY AND PRE-ORDER RESERVATIONS
-// Warehouse stock (Product.currentStock / freeStock) only goes down when goods leave
-// the warehouse. Pre-orders that are still waiting (mode RESERVATION, status PENDING)
+// Warehouse stock (the distributor's branch stock, see ./branchStock) only goes down when
+// goods leave the warehouse. Pre-orders that are still waiting (mode RESERVATION, status PENDING)
 // reserve stock without moving it, so:
 //   available = currentStock - reserved     (and the same for free stock)
 // Anything that takes stock out of the warehouse checks `available`, so goods already
@@ -79,9 +80,7 @@ export function normalizeLines(items: unknown): StockLine[] {
  * write lock on SQLite. Ids are locked in sorted order so two transactions cannot deadlock.
  */
 export async function lockProducts(db: Db, productIds: string[]): Promise<void> {
-  for (const id of [...new Set(productIds)].sort()) {
-    await db.product.update({ where: { id }, data: { currentStock: { increment: 0 } } });
-  }
+  await lockStock(db, productIds);
 }
 
 /** Reserved quantities per product: the lines of waiting pre-orders. */
@@ -132,11 +131,14 @@ export async function lockAndCheckAvailability(db: Db, lines: StockLine[], opts:
   const ids = lines.map(l => l.productId);
   await lockProducts(db, ids);
 
-  const products = await db.product.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, name: true, unit: true, currentStock: true, freeStock: true }
-  });
-  const byId = new Map(products.map(p => [p.id, p]));
+  const [catalog, stock] = await Promise.all([
+    db.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, unit: true } }),
+    readStock(db, ids)
+  ]);
+  const byId = new Map(catalog.map(p => {
+    const s = stock.get(p.id);
+    return [p.id, { ...p, currentStock: s?.stock || 0, freeStock: s?.free || 0 }];
+  }));
   const reserved = opts.ignoreReservations
     ? new Map<string, { quantity: number; freeQuantity: number }>()
     : await reservedByProduct(db, ids, opts.excludePreOrderIds);
@@ -170,17 +172,16 @@ export async function lockAndCheckAvailability(db: Db, lines: StockLine[], opts:
 
 /** Available stock for every finished product (for the rep's "N left"). No locking: display only. */
 export async function availabilityList(db: Db) {
-  const products = await db.product.findMany({
-    where: { isRawMaterial: false },
-    select: { id: true, currentStock: true, freeStock: true }
-  });
-  const reserved = await reservedByProduct(db);
+  const products = await db.product.findMany({ where: { isRawMaterial: false }, select: { id: true } });
+  const ids = products.map(p => p.id);
+  const [stock, reserved] = await Promise.all([readStock(db, ids), reservedByProduct(db)]);
   return products.map(p => {
     const r = reserved.get(p.id) || { quantity: 0, freeQuantity: 0 };
+    const s = stock.get(p.id) || { stock: 0, free: 0 };
     return {
       productId: p.id,
-      left: Math.max(0, p.currentStock - r.quantity),
-      freeLeft: Math.max(0, p.freeStock - r.freeQuantity),
+      left: Math.max(0, s.stock - r.quantity),
+      freeLeft: Math.max(0, s.free - r.freeQuantity),
       reserved: r.quantity,
       reservedFree: r.freeQuantity
     };

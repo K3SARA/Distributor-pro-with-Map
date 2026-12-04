@@ -79,7 +79,9 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
       return null;
     }
   })();
-  const isAdmin = !user || user.role === 'ADMIN';
+  // Head office (SUPPLIER) owns the product catalog and the head-office warehouse. Distributor
+  // offices see their own branch stock and may only adjust its counts.
+  const isHeadOffice = user?.role === 'SUPPLIER';
 
   // Modal states
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
@@ -137,13 +139,15 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
             <Boxes className="w-4 h-4" />
-            <span>Step 1: Central Warehouse Stock</span>
+            <span>{isHeadOffice ? 'Head Office Warehouse' : 'Step 1: Branch Stock'}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">
-            Central Warehouse Stock
+            {isHeadOffice ? 'Head Office Warehouse' : 'Branch Stock'}
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5 sm:mt-1">
-            Bulk stock inward from suppliers. Items here will be loaded into the 3 lorries every morning.
+            {isHeadOffice
+              ? 'Product catalog and head-office stock, filled by GRN and manufacturing and sent to distributors.'
+              : 'Your own warehouse stock, received from Wasthra. Lorries load from here every morning.'}
           </p>
         </div>
 
@@ -154,11 +158,11 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-2xl border border-emerald-200 transition text-xs"
             >
               <Package className="w-4 h-4 text-emerald-600" />
-              Receive Inbound GRN
+              {isHeadOffice ? 'Receive Inbound GRN' : 'Order / Receive Stock'}
             </button>
           )}
 
-          {isAdmin && (
+          {isHeadOffice && (
             <button
               onClick={() => setIsCsvModalOpen(true)}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-blue-700 font-semibold rounded-2xl border border-blue-200/80 transition text-xs shadow-2xs"
@@ -169,13 +173,15 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
             </button>
           )}
 
-          <button
-            onClick={openAddModal}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#0071E3] hover:bg-blue-600 active:scale-[0.98] text-white font-semibold rounded-2xl shadow-sm transition text-xs"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            Add New Product
-          </button>
+          {isHeadOffice && (
+            <button
+              onClick={openAddModal}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#0071E3] hover:bg-blue-600 active:scale-[0.98] text-white font-semibold rounded-2xl shadow-sm transition text-xs"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              Add New Product
+            </button>
+          )}
         </div>
       </div>
 
@@ -463,8 +469,9 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                           onClick={() => openAdjustModal(p)}
                           className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-xl transition inline-flex items-center gap-1 border border-emerald-200/60"
                         >
-                          <ArrowDownRight className="w-3.5 h-3.5" /> Bulk Inward
+                          <ArrowDownRight className="w-3.5 h-3.5" /> {isHeadOffice ? 'Bulk Inward' : 'Adjust'}
                         </button>
+                        {isHeadOffice && (<>
                         <button
                           onClick={() => openEditModal(p)}
                           className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition inline-block align-middle"
@@ -479,6 +486,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        </>)}
                       </td>
                     </tr>
                   );

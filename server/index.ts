@@ -10,6 +10,10 @@ import { loadSettings, getSettings, saveSettings, SUPPLIER_BRAND, rebrandLegacyC
 import { nextDocumentNumber, ensureNumberingTable, NUMBERS } from './numbering';
 import { StockShortfallError, lockAndCheckAvailability, normalizeLines, reservedByProduct, availabilityList } from './stock';
 import { loadLorryInTx, unloadLorryInTx } from './lorryOps';
+import { changeStock, readOne, readStock, withBranchStock } from './branchStock';
+import { currentDistributorId, runUnscoped } from './tenancy';
+import { assertOwned, isWalkIn } from './ownership';
+import { assignUnownedRecords, moveMainStockToDefaultDistributor } from './tenancyMigration';
 import { registerPreOrderRoutes } from './preOrders';
 import {
   requireAuth,
@@ -26,7 +30,9 @@ import {
   validateNewPassword,
   validateNewPin,
   setPinSetupCheck,
-  setupStateFor
+  setupStateFor,
+  needsDistributor,
+  NOT_LINKED_MESSAGE
 } from './auth';
 
 const app = express();
@@ -427,6 +433,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     }
     clearLoginFailures(req, cleanUsername);
 
+    if (needsDistributor(user.role) && !user.distributorId) {
+      return res.status(403).json({ error: NOT_LINKED_MESSAGE, code: 'NO_DISTRIBUTOR' });
+    }
+
     // Upgrade legacy plain-text passwords to a hash on first successful login
     if (!isHashedPassword(user.password)) {
       user = await prisma.user.update({
@@ -618,10 +628,12 @@ app.post('/api/users', async (req: Request, res: Response) => {
     }
 
     const isBranchAdmin = req.authUser?.role === 'DISTRIBUTOR';
-    // Branch admins may only add reps to their own branch.
+    // Branch admins may only add reps; an office admin may add reps and office users of their
+    // own distributor. Head-office (SUPPLIER) logins are made by head office only.
     const validRole = isBranchAdmin
       ? 'REP'
-      : (role === 'ADMIN' ? 'ADMIN' : (role === 'SUPPLIER' ? 'SUPPLIER' : (role === 'DISTRIBUTOR' ? 'DISTRIBUTOR' : 'REP')));
+      : (role === 'ADMIN' ? 'ADMIN' : (role === 'DISTRIBUTOR' ? 'DISTRIBUTOR' : 'REP'));
+    await assertOwned('lorry', lorryId);
 
     const user = await prisma.user.create({
       data: {
@@ -631,7 +643,7 @@ app.post('/api/users', async (req: Request, res: Response) => {
         role: validRole,
         phone: phone ? String(phone).trim() : null,
         lorryId: lorryId || null,
-        supplierId: supplierId || null,
+        supplierId: null,
         distributorId: scopedDistributorId,
         status: 'ACTIVE',
         monthlyTarget: monthlyTarget ? Number(monthlyTarget) : 0,
@@ -664,6 +676,7 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { password, fullName, role, phone, lorryId, supplierId, status, monthlyTarget, dailyTarget, targetNewClients } = req.body;
+    await assertOwned('lorry', lorryId);
 
     const target = await prisma.user.findUnique({ where: { id } });
     if (!target) {
@@ -682,7 +695,7 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     }
     if (phone !== undefined) data.phone = phone ? String(phone).trim() : null;
     if (lorryId !== undefined) data.lorryId = lorryId || null;
-    if (supplierId !== undefined) data.supplierId = supplierId || null;
+    // supplierId (head-office link) is not changed from the office console.
     if (status) data.status = status;
     if (monthlyTarget !== undefined) data.monthlyTarget = Number(monthlyTarget) || 0;
     if (dailyTarget !== undefined) data.dailyTarget = Number(dailyTarget) || 0;
@@ -2505,6 +2518,12 @@ app.post('/api/database/wipe-all', async (_req: Request, res: Response) => {
   try {
     await prisma.billPaymentAllocation.deleteMany();
     await prisma.customerPayment.deleteMany();
+    await prisma.preOrderItem.deleteMany();
+    await prisma.preOrder.deleteMany();
+    await prisma.customerVisit.deleteMany();
+    await prisma.lorryStockTransferItem.deleteMany();
+    await prisma.lorryStockTransfer.deleteMany();
+    await prisma.lorryLocationHistory.deleteMany();
     await prisma.orderReturn.deleteMany();
     await prisma.orderItem.deleteMany();
     await prisma.order.deleteMany();
@@ -2524,18 +2543,21 @@ app.post('/api/database/wipe-all', async (_req: Request, res: Response) => {
     await prisma.recipe.deleteMany();
     await prisma.customer.deleteMany();
     await prisma.product.deleteMany();
-    await prisma.supplier.deleteMany();
     await prisma.employee.deleteMany();
-    await prisma.user.deleteMany();
+    // Head office logins (and the suppliers they are linked to) stay, so head office can sign in.
+    await prisma.user.deleteMany({ where: { role: { not: 'SUPPLIER' } } });
     await prisma.lorry.deleteMany();
     await prisma.route.deleteMany();
 
+    const firstDistributor = (await prisma.distributor.findFirst({ where: { code: 'DIST-01' } }))
+      || await prisma.distributor.findFirst({ orderBy: { code: 'asc' } });
     await prisma.user.create({
       data: {
         username: 'admin',
         password: hashPassword('admin123'),
         fullName: 'Administrator',
-        role: 'ADMIN'
+        role: 'ADMIN',
+        distributorId: firstDistributor?.id || null
       }
     });
 
@@ -2572,41 +2594,27 @@ app.get('/api/products', async (req: Request, res: Response) => {
       where.isRawMaterial = isRawMaterial === 'true';
     }
 
+    // Stock figures are the caller's own warehouse: a distributor's branch stock, or the
+    // head-office warehouse for head office. Lorry stock shows only the caller's lorries.
+    const scopeId = currentDistributorId();
     const products = await prisma.product.findMany({
       where,
       include: {
         supplier: true,
         lorryStocks: {
+          where: scopeId ? { lorry: { distributorId: scopeId } } : undefined,
           include: { lorry: true }
         }
       },
       orderBy: { name: 'asc' }
     });
-
-    // Multi-tenant Scoping: If caller is a distributor branch, overlay branch stock
-    const distId = ((req.headers['x-distributor-id'] as string) || (req.query.distributorId as string) || '').trim();
-    if (distId) {
-      const distInvs = await prisma.distributorInventory.findMany({
-        where: { distributorId: distId }
-      });
-      const stockMap = new Map(distInvs.map(i => [i.productId, i.stockQuantity]));
-      const mapped = products.map(p => ({
-        ...p,
-        currentStock: stockMap.get(p.id) ?? 0
-      }));
-      if (lowStock === 'true') {
-        const filtered = mapped.filter(p => p.currentStock <= p.minStockAlert);
-        return res.json(filtered);
-      }
-      return res.json(mapped);
-    }
+    const shown = await withBranchStock(prisma, products);
 
     if (lowStock === 'true') {
-      const filtered = products.filter(p => p.currentStock <= p.minStockAlert);
-      return res.json(filtered);
+      return res.json(shown.filter(p => p.currentStock <= p.minStockAlert));
     }
 
-    res.json(products);
+    res.json(shown);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -2624,6 +2632,12 @@ app.get('/api/products/scan/:code', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Barcode or SKU code is required.' });
     }
 
+    const scanScope = currentDistributorId();
+    const scanLorryFilter: any = {
+      ...(lorryId ? { lorryId: lorryId as string } : {}),
+      ...(scanScope ? { lorry: { distributorId: scanScope } } : {})
+    };
+
     // Exact lookup by barcode, sku, or id
     let product: any = await (prisma.product as any).findFirst({
       where: {
@@ -2634,10 +2648,7 @@ app.get('/api/products/scan/:code', async (req: Request, res: Response) => {
           { sku: { equals: rawCode.toUpperCase() } }
         ]
       },
-      include: {
-        supplier: true,
-        lorryStocks: lorryId ? { where: { lorryId: lorryId as string } } : true
-      }
+      include: { supplier: true, lorryStocks: { where: scanLorryFilter } }
     });
 
     // Fallback: case-insensitive partial match
@@ -2649,10 +2660,7 @@ app.get('/api/products/scan/:code', async (req: Request, res: Response) => {
             { barcode: { contains: rawCode } }
           ]
         },
-        include: {
-          supplier: true,
-          lorryStocks: lorryId ? { where: { lorryId: lorryId as string } } : true
-        }
+        include: { supplier: true, lorryStocks: { where: scanLorryFilter } }
       });
     }
 
@@ -2670,6 +2678,8 @@ app.get('/api/products/scan/:code', async (req: Request, res: Response) => {
       lorryStock = product.lorryStocks[0].quantity;
       lorryFreeStock = product.lorryStocks[0].freeQuantity || 0;
     }
+
+    [product] = await withBranchStock(prisma, [product]);
 
     return res.json({
       found: true,
@@ -2966,12 +2976,11 @@ app.post('/api/products/:id/stock-adjust', async (req: Request, res: Response) =
     }
 
     const updatedProduct = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.update({
-        where: { id },
-        data: isFree
-          ? { freeStock: { increment: parsedQty } }
-          : { currentStock: { increment: parsedQty } }
-      });
+      // Adjusts the caller's own warehouse (branch stock for a distributor).
+      const catalogItem = await tx.product.findUniqueOrThrow({ where: { id } });
+      await changeStock(tx, id, isFree ? { free: parsedQty } : { stock: parsedQty });
+      const now = await readOne(tx, id);
+      const product = { ...catalogItem, currentStock: now.stock, freeStock: now.free, damageStock: now.damage };
 
       if (isFree && product.freeStock < 0) {
         throw new Error('Adjustment would result in negative free issue inventory.');
@@ -3725,6 +3734,7 @@ app.get('/api/routes/:id/optimized', async (req: Request, res: Response) => {
 app.post('/api/routes/geofence-checkin', async (req: Request, res: Response) => {
   try {
     const { customerId, lorryId, currentLatitude, currentLongitude, userId, notes, forceManual } = req.body;
+    await assertOwned('lorry', lorryId);
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID is required.' });
     }
@@ -3976,6 +3986,7 @@ app.get('/api/lorries/:id', async (req: Request, res: Response) => {
 app.post('/api/lorries', async (req: Request, res: Response) => {
   try {
     const { vehicleNumber, driverName, driverPhone, routeId, status } = req.body;
+    await assertOwned('route', routeId);
     if (!vehicleNumber || !driverName) {
       return res.status(400).json({ error: 'Vehicle number and Driver name are required.' });
     }
@@ -4004,6 +4015,7 @@ app.put('/api/lorries/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { vehicleNumber, driverName, driverPhone, routeId, status } = req.body;
+    await assertOwned('route', routeId);
 
     const data: any = {};
     if (vehicleNumber !== undefined && vehicleNumber.trim() !== '') {
@@ -4589,7 +4601,7 @@ async function createLorryBillInTx(tx: Prisma.TransactionClient, lorryId: string
       const retProduct = await tx.product.findUniqueOrThrow({ where: { id: ret.productId } });
 
       // STRICT CHECK: Customer must have purchased this product in a completed bill
-      if (customer && customer.code !== 'WALK-IN') {
+      if (customer && !isWalkIn(customer)) {
         const purchasedRecord = await tx.orderItem.findFirst({
           where: {
             productId: ret.productId,
@@ -4621,10 +4633,7 @@ async function createLorryBillInTx(tx: Prisma.TransactionClient, lorryId: string
 
       if (returnType === 'RESALE') {
         // Good condition items returned to inventory (warehouse stock)
-        await tx.product.update({
-          where: { id: retProduct.id },
-          data: { currentStock: { increment: retQty } }
-        });
+        await changeStock(tx, retProduct.id, { stock: retQty });
         await tx.stockMovement.create({
           data: {
             productId: retProduct.id,
@@ -4637,10 +4646,7 @@ async function createLorryBillInTx(tx: Prisma.TransactionClient, lorryId: string
         });
       } else {
         // Damaged/Expired items tracked in damageStock - never mixed into sellable stock
-        await tx.product.update({
-          where: { id: retProduct.id },
-          data: { damageStock: { increment: retQty } }
-        });
+        await changeStock(tx, retProduct.id, { damage: retQty });
         await tx.stockMovement.create({
           data: {
             productId: retProduct.id,
@@ -5164,13 +5170,7 @@ app.post('/api/lorries/:id/settle', async (req: Request, res: Response) => {
 
         // 1. Credit back to Main Warehouse (Regular and Free Issue separately)
         if (returnQty > 0 || returnFreeQty > 0) {
-          await tx.product.update({
-            where: { id: ret.productId },
-            data: {
-              currentStock: returnQty > 0 ? { increment: returnQty } : undefined,
-              freeStock: returnFreeQty > 0 ? { increment: returnFreeQty } : undefined
-            }
-          });
+          await changeStock(tx, ret.productId, { stock: Math.max(0, returnQty), free: Math.max(0, returnFreeQty) });
 
           if (returnQty > 0) {
             await tx.stockMovement.create({
@@ -5789,6 +5789,7 @@ app.post('/api/customers/:id/verify-credit-override', async (req: Request, res: 
 app.post('/api/customers', async (req: Request, res: Response) => {
   try {
     const { name, companyName, phone, deliveryAddress, city, routeId, pricingTier, discountPercentage, creditLimit, latitude, longitude } = req.body;
+    await assertOwned('route', routeId);
 
     if (!name || !phone || !deliveryAddress) {
       return res.status(400).json({ error: 'Name, Phone, and Delivery Address are required.' });
@@ -5825,6 +5826,7 @@ app.put('/api/customers/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { name, companyName, phone, deliveryAddress, city, routeId, pricingTier, discountPercentage, creditLimit, outstandingBalance, latitude, longitude } = req.body;
+    await assertOwned('route', routeId);
 
     const updated = await prisma.customer.update({
       where: { id },
@@ -6681,11 +6683,11 @@ app.post('/api/orders', async (req: Request, res: Response) => {
       await lockAndCheckAvailability(tx, normalizeLines(items), { pooled: true, ignoreReservations });
       let customer;
       if (!customerId || customerId === 'walk-in' || customerId === 'WALK-IN') {
-        customer = await tx.customer.findUnique({ where: { code: 'WALK-IN' } });
+        customer = await tx.customer.findFirst({ where: { code: { startsWith: 'WALK-IN' } } });
         if (!customer) {
           customer = await tx.customer.create({
             data: {
-              code: 'WALK-IN',
+              code: currentDistributorId() ? `WALK-IN-${currentDistributorId()!.slice(0, 8).toUpperCase()}` : 'WALK-IN',
               name: walkInName ? `Walk-in: ${walkInName.trim()}` : 'Walk-in Cash Customer',
               companyName: 'Counter Customer',
               phone: walkInPhone?.trim() || '—',
@@ -6716,8 +6718,9 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
         if (qty <= 0 && freeQty <= 0) continue;
 
-        const availableRegular = product.currentStock;
-        const availableFree = product.freeStock;
+        const warehouse = await readOne(tx, product.id);
+        const availableRegular = warehouse.stock;
+        const availableFree = warehouse.free;
         const totalAvailable = availableRegular + availableFree;
 
         if (totalAvailable < totalNeeded) {
@@ -6764,13 +6767,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
         const freeRemainder = freeQty - deductFromFree;
         const deductFromRegular = qty + freeRemainder;
 
-        await tx.product.update({
-          where: { id: product.id },
-          data: {
-            currentStock: deductFromRegular > 0 ? { decrement: deductFromRegular } : undefined,
-            freeStock: deductFromFree > 0 ? { decrement: deductFromFree } : undefined
-          }
-        });
+        await changeStock(tx, product.id, { stock: -deductFromRegular, free: -deductFromFree });
 
         if (deductFromRegular > 0) {
           await tx.stockMovement.create({
@@ -6812,7 +6809,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
           const retProduct = await tx.product.findUniqueOrThrow({ where: { id: ret.productId } });
 
           // STRICT CHECK: Customer must have purchased this product in a completed bill
-          if (customer && customer.code !== 'WALK-IN') {
+          if (customer && !isWalkIn(customer)) {
             const purchasedRecord = await tx.orderItem.findFirst({
               where: {
                 productId: ret.productId,
@@ -6844,10 +6841,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
           if (returnType === 'RESALE') {
             // Good condition items returned to inventory (warehouse stock)
-            await tx.product.update({
-              where: { id: retProduct.id },
-              data: { currentStock: { increment: retQty } }
-            });
+            await changeStock(tx, retProduct.id, { stock: retQty });
             await tx.stockMovement.create({
               data: {
                 productId: retProduct.id,
@@ -6860,10 +6854,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
             });
           } else {
             // Damaged/Expired items tracked in damageStock - never mixed into sellable stock
-            await tx.product.update({
-              where: { id: retProduct.id },
-              data: { damageStock: { increment: retQty } }
-            });
+            await changeStock(tx, retProduct.id, { damage: retQty });
             await tx.stockMovement.create({
               data: {
                 productId: retProduct.id,
@@ -6914,7 +6905,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
       // Enforce Hard Credit Stop for registered customers if credit/unpaid
       let orderNotes = notes?.trim() || (walkInName ? `Walk-in: ${walkInName}` : 'Warehouse Direct Counter Sale');
-      if (customer.code !== 'WALK-IN' && (balanceAmount > 0 || paymentMethod === 'CREDIT')) {
+      if (!isWalkIn(customer) && (balanceAmount > 0 || paymentMethod === 'CREDIT')) {
         const unpaidCustomerOrders = await tx.order.findMany({
           where: {
             customerId: customer.id,
@@ -7051,7 +7042,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
       }
 
       // Deduct applied return credit or add surplus return credit to customer's account
-      if (appliedCreditAmount > 0 && customer.code !== 'WALK-IN') {
+      if (appliedCreditAmount > 0 && !isWalkIn(customer)) {
         await tx.customer.update({
           where: { id: customer.id },
           data: { returnCreditBalance: { decrement: appliedCreditAmount } }
@@ -7060,7 +7051,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
       const billGross2 = Math.max(0, subtotal - totalDiscountAmount);
       const surplusReturnCredit2 = Math.max(0, returnAmount - billGross2);
-      if (surplusReturnCredit2 > 0 && customer.code !== 'WALK-IN') {
+      if (surplusReturnCredit2 > 0 && !isWalkIn(customer)) {
         await tx.customer.update({
           where: { id: customer.id },
           data: { returnCreditBalance: { increment: surplusReturnCredit2 } }
@@ -7068,7 +7059,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
       }
 
       // If credit given and customer is an account holder
-      if (calculatedPaymentStatus !== 'PAID' && customer.code !== 'WALK-IN') {
+      if (calculatedPaymentStatus !== 'PAID' && !isWalkIn(customer)) {
         const remainingCredit = balanceAmount;
         if (remainingCredit > 0) {
           await tx.customer.update({
@@ -7080,7 +7071,7 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
       // Settle previous bills if provided for warehouse direct customer
       const settledReceipts: any[] = [];
-      if (Array.isArray(settlePreviousBills) && settlePreviousBills.length > 0 && customer.code !== 'WALK-IN') {
+      if (Array.isArray(settlePreviousBills) && settlePreviousBills.length > 0 && !isWalkIn(customer)) {
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
         const endOfToday = new Date();
@@ -7232,10 +7223,7 @@ app.patch('/api/orders/:id/status', async (req: Request, res: Response) => {
               }
             });
           } else {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: { currentStock: { increment: restoreQty } }
-            });
+            await changeStock(tx, item.productId, { stock: restoreQty });
           }
 
           await tx.stockMovement.create({
@@ -7254,7 +7242,7 @@ app.patch('/api/orders/:id/status', async (req: Request, res: Response) => {
           ? existing.balanceAmount
           : (existing.paymentStatus === 'UNPAID' ? existing.netTotal : 0);
 
-        if (creditToRevert > 0 && existing.customer.code !== 'WALK-IN') {
+        if (creditToRevert > 0 && !isWalkIn(existing.customer)) {
           await tx.customer.update({
             where: { id: existing.customerId },
             data: { outstandingBalance: { decrement: creditToRevert } }
@@ -7315,7 +7303,7 @@ app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
         orderBy: { createdAt: 'desc' }
       }),
       prisma.product.findMany({
-        include: { lorryStocks: true }
+        include: { lorryStocks: { where: currentDistributorId() ? { lorry: { distributorId: currentDistributorId() } } : undefined } }
       }),
       prisma.customer.aggregate({
         _sum: { outstandingBalance: true }
@@ -7360,7 +7348,8 @@ app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
       })
     ]);
 
-    const lowStockProducts = (allProducts as any[]).filter((p: any) => p.currentStock <= p.minStockAlert);
+    const branchProducts = await withBranchStock(prisma, allProducts as any[]);
+    const lowStockProducts = branchProducts.filter((p: any) => p.currentStock <= p.minStockAlert);
     const validOrders = (periodOrders as any[]).filter((o: any) => o.status !== 'CANCELLED');
     const revenueToday = validOrders.reduce((acc: number, order: any) => acc + order.netTotal, 0);
     const cashToday = validOrders.reduce((acc: number, order: any) => acc + (order.cashReceived || 0), 0);
@@ -9001,6 +8990,7 @@ app.post('/api/expenses', async (req: Request, res: Response) => {
       lorryId,
       loadingId
     } = req.body;
+    await assertOwned('lorry', lorryId);
 
     if (!category || !title || amount === undefined || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
       return res.status(400).json({ error: 'Valid category, title, and positive amount are required.' });
@@ -9067,6 +9057,7 @@ app.put('/api/expenses/:id', async (req: Request, res: Response) => {
       lorryId,
       loadingId
     } = req.body;
+    await assertOwned('lorry', lorryId);
 
     const data: any = {};
     if (category !== undefined) data.category = category.trim().toUpperCase();
@@ -9710,6 +9701,8 @@ app.post('/api/hr/employees', async (req: Request, res: Response) => {
       lorryId,
       notes
     } = req.body;
+    await assertOwned('user', userId);
+    await assertOwned('lorry', lorryId);
 
     if (!fullName || !fullName.trim()) {
       return res.status(400).json({ error: 'Full name is required.' });
@@ -9785,6 +9778,8 @@ app.put('/api/hr/employees/:id', async (req: Request, res: Response) => {
       lorryId,
       notes
     } = req.body;
+    await assertOwned('user', userId);
+    await assertOwned('lorry', lorryId);
 
     const updated = await prisma.employee.update({
       where: { id },
@@ -9904,6 +9899,7 @@ app.get('/api/hr/attendance', async (req: Request, res: Response) => {
 app.post('/api/hr/attendance', async (req: Request, res: Response) => {
   try {
     const { employeeId, date, status, checkInTime, checkOutTime, otHours, notes } = req.body;
+    await assertOwned('employee', employeeId);
 
     if (!employeeId) {
       return res.status(400).json({ error: 'Employee ID is required.' });
@@ -9947,6 +9943,7 @@ app.post('/api/hr/attendance', async (req: Request, res: Response) => {
 app.post('/api/hr/attendance/bulk', async (req: Request, res: Response) => {
   try {
     const { date, records, markAllPresent } = req.body;
+    if (Array.isArray(records)) for (const r of records) await assertOwned('employee', r?.employeeId);
     const attendanceDate = date ? new Date(date) : new Date();
     attendanceDate.setHours(0, 0, 0, 0);
 
@@ -11767,10 +11764,16 @@ async function startServer() {
   await loadSettings(s => rebrandLegacyCompanyDetails(migrateLegacyPin(s)));
   await rebrandSeededSupplier();
 
+  // Every office user, rep, lorry and customer must belong to a distributor before requests
+  // are served (unlinked users cannot sign in).
+  await seedIfEmpty();
+  await assignUnownedRecords();
+  await moveMainStockToDefaultDistributor();
+
   app.listen(Number(PORT), HOST, async () => {
     console.log(`[Express Backend] Distributor Server active on http://${HOST}:${PORT}`);
-    await seedIfEmpty();
     await syncFleetAndRepsToEmployees();
+    await assignUnownedRecords();
   });
 }
 

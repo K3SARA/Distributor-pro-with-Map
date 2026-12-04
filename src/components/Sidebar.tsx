@@ -13,8 +13,6 @@ import {
   Settings as SettingsIcon,
   TrendingUp,
   TrendingDown,
-  Building2,
-  Factory,
   CreditCard,
   Briefcase,
   Award,
@@ -70,10 +68,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: 'Operations Workflow',
       items: [
-        { id: 'inventory', label: 'Warehouse Stock', icon: Boxes, badge: 'Step 1', badgeTone: 'step' },
+        { id: 'inventory', label: 'Branch Stock', icon: Boxes, badge: 'Step 1', badgeTone: 'step' },
         { id: 'supplier-pos', label: 'Supplier POs & Stock', icon: ShoppingCart, badge: 'Stock In', badgeTone: 'inward' },
-        { id: 'suppliers', label: 'Suppliers', icon: Building2, badge: 'Vendors', badgeTone: 'step' },
-        { id: 'manufacturing', label: 'Manufacturing & BOM', icon: Factory, badge: 'Production', badgeTone: 'inward' },
         { id: 'lorry-loading', label: 'Morning Lorry Load', icon: Truck, badge: 'Step 2', badgeTone: 'step' },
         { id: 'bill-entry', label: 'Office Bill Entry', icon: Receipt, badge: 'Step 3', badgeTone: 'step' },
         { id: 'pre-orders', label: 'Pre-Orders', icon: Clock },

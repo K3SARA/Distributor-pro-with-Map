@@ -71,6 +71,12 @@ model StockMovement {
   referenceId String? // Linked Order ID, Loading ID, or Supplier Invoice #
   notes       String?
   createdAt   DateTime @default(now())
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("StockMovementDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 // --------------------------------------------------------
@@ -87,6 +93,12 @@ model Route {
   lorries   Lorry[]
   customers Customer[]
   orders    Order[]
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("RouteDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 model Lorry {
@@ -117,6 +129,12 @@ model Lorry {
   locationLogs     LorryLocationHistory[]
   visits           CustomerVisit[]
   preOrders        PreOrder[]
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("LorryDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 // Historical breadcrumb GPS track log for lorries/drivers
@@ -470,6 +488,12 @@ model Expense {
   loading         LorryLoading? @relation(fields: [loadingId], references: [id], onDelete: SetNull)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("ExpenseDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 // --------------------------------------------------------
@@ -644,6 +668,12 @@ model Employee {
   attendances     Attendance[]
   salaryAdvances  SalaryAdvance[]
   payrolls        Payroll[]
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("EmployeeDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 model Attendance {
@@ -746,6 +776,12 @@ model BankAccount {
   updatedAt     DateTime @updatedAt
 
   transactions  BankTransaction[]
+
+  // Owning distributor (branch). Null on StockMovement = head-office stock.
+  distributorId String?
+  distributor   Distributor? @relation("BankAccountDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }
 
 model BankTransaction {
@@ -791,6 +827,10 @@ model LorryStockTransfer {
   createdAt       DateTime @default(now())
 
   items           LorryStockTransferItem[]
+
+  distributorId String? // Owning distributor (both lorries belong to it)
+
+  @@index([distributorId])
 }
 
 model LorryStockTransferItem {
@@ -826,6 +866,12 @@ model Distributor {
   dispatches     StockDispatch[]
   orders         Order[]
   customers      Customer[]
+  lorries        Lorry[]         @relation("LorryDistributor")
+  routes         Route[]         @relation("RouteDistributor")
+  expenses       Expense[]       @relation("ExpenseDistributor")
+  employees      Employee[]      @relation("EmployeeDistributor")
+  bankAccounts   BankAccount[]   @relation("BankAccountDistributor")
+  stockMovements StockMovement[] @relation("StockMovementDistributor")
 }
 
 model DistributorInventory {
@@ -841,6 +887,8 @@ model DistributorInventory {
   @@unique([distributorId, productId])
   @@index([distributorId])
   @@index([productId])
+  freeStock     Int         @default(0) // Promotional free-issue stock
+  damageStock   Int         @default(0) // Damaged / expired returns
 }
 
 model DistributorPO {
