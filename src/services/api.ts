@@ -615,7 +615,7 @@ export const HrService = {
   saveAttendance: (data: { employeeId: string; date: string; status: string; checkInTime?: string; checkOutTime?: string; otHours?: number; notes?: string }) =>
     api.post<Attendance>('/hr/attendance', data).then(r => r.data),
   bulkAttendance: (data: { records: Array<{ employeeId: string; status: string; otHours?: number; notes?: string }>; date: string }) =>
-    api.post<{ success: boolean; count: number }>('/hr/attendance/bulk', data).then(r => r.data),
+    api.post<{ success?: boolean; count: number; automatic?: number; message?: string }>('/hr/attendance/bulk', data).then(r => r.data),
 
   // Salary Advances
   getAdvances: (params?: { employeeId?: string; status?: string; month?: number; year?: number }) =>
@@ -628,6 +628,8 @@ export const HrService = {
   // Payroll
   getPayrolls: (params?: { employeeId?: string; month?: number; year?: number; paymentStatus?: string }) =>
     api.get<Payroll[]>('/hr/payroll', { params }).then(r => r.data),
+  getAttendanceCalendar: (employeeId: string, params: { month: number; year: number }) =>
+    api.get<any>(`/hr/attendance/calendar/${employeeId}`, { params }).then(r => r.data),
   getPayrollPreview: (employeeId: string, params: { month: number; year: number; customCommission?: number; customBonus?: number; customOtherDeductions?: number }) =>
     api.get<any>(`/hr/payroll/preview/${employeeId}`, { params }).then(r => r.data),
   generatePayroll: (data: {

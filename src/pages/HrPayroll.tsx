@@ -16,8 +16,11 @@ import {
   Trash2,
   Edit,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Smartphone,
+  CalendarDays
 } from 'lucide-react';
+import AttendanceCalendarModal from '../components/AttendanceCalendarModal';
 import { HrService, LorryService } from '../services/api';
 import {
   Employee,
@@ -60,8 +63,9 @@ export const HrPayroll: React.FC = () => {
     const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   });
-  const [attendanceMap, setAttendanceMap] = useState<Record<string, { status: AttendanceStatus; otHours: number; notes: string; checkInTime?: string; checkOutTime?: string; dutyHours?: number }>>({});
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, { status: AttendanceStatus; otHours: number; notes: string; checkInTime?: string; checkOutTime?: string; dutyHours?: number; autoTracked?: boolean; awaitingCheckIn?: boolean }>>({});
   const [attendanceSaving, setAttendanceSaving] = useState(false);
+  const [calendarEmployee, setCalendarEmployee] = useState<Employee | null>(null);
 
   // Advances State
   const [advances, setAdvances] = useState<SalaryAdvance[]>([]);
@@ -132,7 +136,7 @@ export const HrPayroll: React.FC = () => {
         ? response.attendances
         : [];
 
-      const map: Record<string, { status: AttendanceStatus; otHours: number; notes: string; checkInTime?: string; checkOutTime?: string; dutyHours?: number }> = {};
+      const map: Record<string, { status: AttendanceStatus; otHours: number; notes: string; checkInTime?: string; checkOutTime?: string; dutyHours?: number; autoTracked?: boolean; awaitingCheckIn?: boolean }> = {};
       records.forEach((r: any) => {
         const rawStatus = r.status === 'PENDING' ? 'PRESENT' : r.status;
         map[r.employeeId] = {
@@ -141,7 +145,9 @@ export const HrPayroll: React.FC = () => {
           notes: r.notes || '',
           checkInTime: r.checkInTime || undefined,
           checkOutTime: r.checkOutTime || undefined,
-          dutyHours: Number(r.dutyHours) || 0
+          dutyHours: Number(r.dutyHours) || 0,
+          autoTracked: Boolean(r.autoTracked),
+          awaitingCheckIn: Boolean(r.awaitingCheckIn)
         };
       });
 
@@ -213,6 +219,7 @@ export const HrPayroll: React.FC = () => {
     setAttendanceMap((prev) => ({
       ...prev,
       [empId]: {
+        ...prev[empId],
         status,
         otHours: prev[empId]?.otHours || 0,
         notes: prev[empId]?.notes || ''
@@ -224,6 +231,7 @@ export const HrPayroll: React.FC = () => {
     setAttendanceMap((prev) => ({
       ...prev,
       [empId]: {
+        ...prev[empId],
         status: prev[empId]?.status || 'PRESENT',
         otHours: Math.max(0, otHours),
         notes: prev[empId]?.notes || ''
@@ -232,9 +240,11 @@ export const HrPayroll: React.FC = () => {
   };
 
   const handleMarkAllPresent = () => {
-    const updated: Record<string, { status: AttendanceStatus; otHours: number; notes: string }> = {};
-    employees.filter((e) => e.status === 'ACTIVE').forEach((emp) => {
+    // Reps are marked present by their own app check-in, so they keep what the app recorded.
+    const updated = { ...attendanceMap };
+    employees.filter((e) => e.status === 'ACTIVE' && !attendanceMap[e.id]?.autoTracked).forEach((emp) => {
       updated[emp.id] = {
+        ...attendanceMap[emp.id],
         status: 'PRESENT',
         otHours: attendanceMap[emp.id]?.otHours || 0,
         notes: attendanceMap[emp.id]?.notes || ''
@@ -257,10 +267,10 @@ export const HrPayroll: React.FC = () => {
         };
       });
 
-      await HrService.bulkAttendance({ records, date: attendanceDate });
+      const result: any = await HrService.bulkAttendance({ records, date: attendanceDate });
       await loadAttendance(attendanceDate);
       await loadSummary();
-      alert(`Attendance saved successfully for ${records.length} staff members on ${attendanceDate}!`);
+      alert(result?.message || `Attendance saved for ${attendanceDate}.`);
     } catch (e: any) {
       alert(e.response?.data?.error || 'Failed to save attendance');
     } finally {
@@ -666,6 +676,16 @@ export const HrPayroll: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setCalendarEmployee(emp)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0E5530] hover:bg-[#0b4527] text-white rounded-xl text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                              title="Open this staff member's attendance calendar"
+                            >
+                              <CalendarDays className="w-4 h-4 text-[#C59B27]" />
+                              <span>Calendar</span>
+                            </button>
                             <button
                               onClick={() => {
                                 setEditingEmployee(emp);
@@ -676,6 +696,7 @@ export const HrPayroll: React.FC = () => {
                             >
                               <Edit className="w-4 h-4" />
                             </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -736,7 +757,7 @@ export const HrPayroll: React.FC = () => {
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-400 font-semibold uppercase tracking-wider text-[10.5px]">
                     <th className="py-3 px-4">Staff Member</th>
                     <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4 text-center">Status Toggle</th>
+                    <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4 text-center">Duty Time (Rep)</th>
                     <th className="py-3 px-4 text-center">OT Hours</th>
                     <th className="py-3 px-4">Notes / Remarks</th>
@@ -750,10 +771,23 @@ export const HrPayroll: React.FC = () => {
                       return (
                         <tr key={emp.id} className="hover:bg-slate-50/60 transition">
                           <td className="py-3 px-4">
-                            <span className="font-bold text-slate-900 text-sm">{emp.fullName}</span>
-                            <span className="text-slate-400 text-[11px] block font-mono">
-                              {emp.employeeNumber} &bull; {emp.designation}
-                            </span>
+                            <div className="flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setCalendarEmployee(emp)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0E5530] hover:bg-[#0b4527] text-white rounded-xl text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                                title="Open this staff member's attendance calendar"
+                              >
+                                <CalendarDays className="w-4 h-4 text-[#C59B27]" />
+                                <span>Calendar</span>
+                              </button>
+                              <div className="min-w-0">
+                                <span className="font-bold text-slate-900 text-sm">{emp.fullName}</span>
+                                <span className="text-slate-400 text-[11px] block font-mono">
+                                  {emp.employeeNumber} &bull; {emp.designation}
+                                </span>
+                              </div>
+                            </div>
                           </td>
                           <td className="py-3 px-4 text-slate-500">
                             {emp.department === 'SALES_FLEET'
@@ -765,6 +799,43 @@ export const HrPayroll: React.FC = () => {
                               : 'Admin'}
                           </td>
                           <td className="py-3 px-4">
+                            {entry.autoTracked ? (
+                              <div className="flex items-center justify-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold ${
+                                    entry.checkInTime
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : entry.status === 'LEAVE'
+                                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                      : entry.awaitingCheckIn
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}
+                                  title="Rep attendance comes from the mobile app check-in and check-out"
+                                >
+                                  <Smartphone className="w-3.5 h-3.5" />
+                                  {entry.checkInTime
+                                    ? 'Present (app)'
+                                    : entry.status === 'LEAVE'
+                                    ? 'Leave'
+                                    : entry.awaitingCheckIn
+                                    ? 'Not checked in yet'
+                                    : 'Absent (no check-in)'}
+                                </span>
+                                {!entry.checkInTime && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetAttendanceStatus(emp.id, entry.status === 'LEAVE' ? 'ABSENT' : 'LEAVE')}
+                                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                                      entry.status === 'LEAVE' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                    }`}
+                                    title={entry.status === 'LEAVE' ? 'Remove leave (then Save)' : 'Mark leave for this day (then Save)'}
+                                  >
+                                    {entry.status === 'LEAVE' ? 'Remove leave' : 'Mark leave'}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
                             <div className="flex items-center justify-center gap-1.5">
                               {(['PRESENT', 'HALF_DAY', 'ABSENT', 'LEAVE'] as AttendanceStatus[]).map((status) => {
                                 const isSelected = entry.status === status;
@@ -796,6 +867,7 @@ export const HrPayroll: React.FC = () => {
                                 );
                               })}
                             </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-center">
                             {entry.checkInTime ? (
@@ -814,10 +886,15 @@ export const HrPayroll: React.FC = () => {
                                 ) : null}
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-400 font-normal italic">Manual</span>
+                              <span className="text-[11px] text-slate-400 font-normal italic">{entry.autoTracked ? 'From app' : 'Manual'}</span>
                             )}
                           </td>
                           <td className="py-3 px-4 text-center">
+                            {entry.autoTracked ? (
+                              <span className="text-[11px] font-bold text-indigo-600" title="Hours over 8 between check-in and check-out">
+                                {entry.otHours || 0} hrs
+                              </span>
+                            ) : (
                             <div className="inline-flex items-center gap-1.5">
                               <input
                                 type="number"
@@ -830,6 +907,7 @@ export const HrPayroll: React.FC = () => {
                               />
                               <span className="text-[11px] text-slate-400">hrs</span>
                             </div>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <input
@@ -1102,6 +1180,12 @@ export const HrPayroll: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ---------------------------------------------------- */}
+      {/* MODAL: ATTENDANCE CALENDAR */}
+      {calendarEmployee && (
+        <AttendanceCalendarModal employee={calendarEmployee} onClose={() => setCalendarEmployee(null)} />
       )}
 
       {/* ---------------------------------------------------- */}
@@ -1787,6 +1871,15 @@ const RunPayrollModal: React.FC<RunPayrollModalProps> = ({
             </div>
           ) : preview ? (
             <div className="space-y-4">
+              {preview.attendanceSource === 'APP_CHECK_IN' && (
+                <div className="flex items-center gap-2 text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Worked days and OT come from this rep's app check-ins ({preview.checkIns} check-ins, {Number(preview.dutyHours || 0).toFixed(1)} duty hrs).
+                    Working days (Mon–Sat) with no check-in count as absent.
+                  </span>
+                </div>
+              )}
               {/* Attendance Quick Stats */}
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 grid grid-cols-4 gap-2 text-center text-xs">
                 <div>

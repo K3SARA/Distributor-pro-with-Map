@@ -1,3 +1,4 @@
+import './timezone';
 import express from 'express';
 import type { Request, Response } from 'express';
 import cors from 'cors';
@@ -15,6 +16,7 @@ import { currentDistributorId, runUnscoped } from './tenancy';
 import { assertOwned, isWalkIn } from './ownership';
 import { assignUnownedRecords, moveMainStockToDefaultDistributor } from './tenancyMigration';
 import { registerPreOrderRoutes } from './preOrders';
+import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
   hashPassword,
@@ -1228,94 +1230,29 @@ app.get('/api/reps/my-targets', async (req: Request, res: Response) => {
 // 0.1B SALES REP FIELD ATTENDANCE & AUTOMATIC PAYROLL
 // ========================================================
 
-// Helper to find or link Employee for a Sales Rep user
-async function getOrLinkRepEmployee(userId?: string, lorryId?: string) {
-  let employee: any = null;
+// The rep's own staff record, found by their login. A rep with none yet gets one from the
+// staff sync, so attendance and pay are never recorded against another person.
+async function getOrLinkRepEmployee(userId?: string, _lorryId?: string) {
+  if (!userId) throw new Error('Sign in as a rep to record attendance.');
+  const existing = await prisma.employee.findFirst({ where: { userId } });
+  if (existing) return existing;
+  await syncFleetAndRepsToEmployees();
+  const synced = await prisma.employee.findFirst({ where: { userId } });
+  if (synced) return synced;
+  throw new Error('No staff record was found for this rep. Ask the office to open HR & Payroll once.');
+}
 
-  if (userId) {
-    employee = await prisma.employee.findFirst({
-      where: { userId }
-    });
-  }
-
-  if (!employee && lorryId) {
-    employee = await prisma.employee.findFirst({
-      where: { lorryId }
-    });
-  }
-
-  if (!employee && userId) {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (user) {
-      employee = await prisma.employee.findFirst({
-        where: {
-          fullName: { contains: user.fullName }
-        }
-      });
-
-      if (employee) {
-        employee = await prisma.employee.update({
-          where: { id: employee.id },
-          data: {
-            userId: user.id,
-            lorryId: user.lorryId || employee.lorryId
-          }
-        });
-      }
-    }
-  }
-
-  // Fallback: search any active sales rep employee
-  if (!employee) {
-    employee = await prisma.employee.findFirst({
-      where: {
-        designation: { contains: 'Sales' },
-        status: 'ACTIVE'
-      }
-    });
-  }
-
-  // If still none exists, auto-create an Employee for the Rep
-  if (!employee) {
-    let repName = 'Sales Rep';
-    let assignedLorryId = lorryId || null;
-    if (userId) {
-      const u = await prisma.user.findUnique({ where: { id: userId } });
-      if (u) {
-        repName = u.fullName;
-        if (!assignedLorryId) assignedLorryId = u.lorryId;
-      }
-    }
-
-    const empNum = await nextDocumentNumber(prisma, NUMBERS.employee);
-
-    employee = await prisma.employee.create({
-      data: {
-        employeeNumber: empNum,
-        fullName: repName,
-        phone: '0771234567',
-        designation: 'Sales Rep',
-        department: 'SALES_FLEET',
-        employmentType: 'FULL_TIME',
-        basicSalary: 45000,
-        otHourlyRate: 350,
-        commissionRate: 1.5,
-        allowances: 5000,
-        userId: userId || null,
-        lorryId: assignedLorryId,
-        status: 'ACTIVE'
-      }
-    });
-  }
-
-  return employee;
+/** The rep the attendance is for: a rep always records their own; the office may name one. */
+function attendanceUserId(req: Request, given: unknown): string | undefined {
+  if (req.authUser?.role === 'REP') return req.authUser.id;
+  return (typeof given === 'string' && given) || req.authUser?.id;
 }
 
 // 1. GET Rep Attendance Status for Today
 app.get('/api/rep/attendance/today', async (req: Request, res: Response) => {
   try {
     const { userId, lorryId } = req.query;
-    const employee = await getOrLinkRepEmployee(userId as string, lorryId as string);
+    const employee = await getOrLinkRepEmployee(attendanceUserId(req, userId), lorryId as string);
 
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -1348,136 +1285,97 @@ app.get('/api/rep/attendance/today', async (req: Request, res: Response) => {
   }
 });
 
-// 2. POST Rep Check-In (Morning Route Departure)
+// 2. POST Rep Check-In (Morning Route Departure): marks the day PRESENT in HR automatically.
 app.post('/api/rep/attendance/check-in', async (req: Request, res: Response) => {
   try {
     const { userId, lorryId, latitude, longitude, notes } = req.body;
-    const employee = await getOrLinkRepEmployee(userId, lorryId);
+    const employee = await getOrLinkRepEmployee(attendanceUserId(req, userId), lorryId);
 
     const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const day = startOfDay(now);
+    const checkInTime = clockTime(now);
+    const lat = typeof latitude === 'number' ? latitude : null;
+    const lng = typeof longitude === 'number' ? longitude : null;
 
-    const hours = String(now.getHours()).padStart(2, '0');
-    const mins = String(now.getMinutes()).padStart(2, '0');
-    const checkInTime = `${hours}:${mins}`;
-
-    // Check if attendance already exists for today
-    let attendance = await prisma.attendance.findFirst({
-      where: {
-        employeeId: employee.id,
-        date: { gte: startOfDay, lte: endOfDay }
-      }
+    const existing = await prisma.attendance.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: day } }
     });
-
-    if (attendance) {
-      if (attendance.checkInTime) {
-        return res.json({
-          success: true,
-          message: `Already checked in at ${attendance.checkInTime}.`,
-          attendance,
-          employee
-        });
-      }
-      attendance = await prisma.attendance.update({
-        where: { id: attendance.id },
-        data: {
-          status: 'PRESENT',
-          checkInTime,
-          checkInLatitude: typeof latitude === 'number' ? latitude : null,
-          checkInLongitude: typeof longitude === 'number' ? longitude : null,
-          notes: notes ? String(notes).trim() : attendance.notes
-        }
-      });
-    } else {
-      attendance = await prisma.attendance.create({
-        data: {
-          employeeId: employee.id,
-          date: startOfDay,
-          status: 'PRESENT',
-          checkInTime,
-          checkInLatitude: typeof latitude === 'number' ? latitude : null,
-          checkInLongitude: typeof longitude === 'number' ? longitude : null,
-          notes: notes ? String(notes).trim() : 'Mobile Rep Route Check-In'
-        }
+    if (existing?.checkInTime) {
+      return res.json({
+        success: true,
+        message: `Already checked in at ${existing.checkInTime}.`,
+        attendance: existing,
+        employee
       });
     }
 
+    // Upsert on (employee, day): two taps at once cannot make two records. A day marked as
+    // leave becomes a working day once the rep checks in.
+    const attendance = await prisma.attendance.upsert({
+      where: { employeeId_date: { employeeId: employee.id, date: day } },
+      update: {
+        status: 'PRESENT',
+        checkInTime,
+        checkInLatitude: lat,
+        checkInLongitude: lng,
+        notes: notes ? String(notes).trim() : 'Checked in from the rep app'
+      },
+      create: {
+        employeeId: employee.id,
+        date: day,
+        status: 'PRESENT',
+        checkInTime,
+        checkInLatitude: lat,
+        checkInLongitude: lng,
+        notes: notes ? String(notes).trim() : 'Checked in from the rep app'
+      }
+    });
+
     res.json({
       success: true,
-      message: `Checked in successfully at ${checkInTime}. Attendance marked as PRESENT.`,
+      message: `Checked in at ${checkInTime}. You are marked present for today.`,
       attendance,
       employee
     });
   } catch (err: any) {
     console.error('Error during rep check-in:', err);
-    res.status(500).json({ error: err.message || 'Failed to check in' });
+    res.status(400).json({ error: err.message || 'Failed to check in' });
   }
 });
 
-// 3. POST Rep Check-Out (Evening Shift End / Route Settlement)
+// 3. POST Rep Check-Out (Evening Shift End): records duty and overtime hours for payroll.
 app.post('/api/rep/attendance/check-out', async (req: Request, res: Response) => {
   try {
     const { userId, lorryId, latitude, longitude, notes } = req.body;
-    const employee = await getOrLinkRepEmployee(userId, lorryId);
+    const employee = await getOrLinkRepEmployee(attendanceUserId(req, userId), lorryId);
 
     const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const day = startOfDay(now);
+    const checkOutTime = clockTime(now);
 
-    const hours = String(now.getHours()).padStart(2, '0');
-    const mins = String(now.getMinutes()).padStart(2, '0');
-    const checkOutTime = `${hours}:${mins}`;
+    const attendance0 = await prisma.attendance.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: day } }
+    });
+    if (!attendance0?.checkInTime) {
+      return res.status(400).json({ error: 'You have not checked in today. Check in first.' });
+    }
 
-    let attendance = await prisma.attendance.findFirst({
-      where: {
-        employeeId: employee.id,
-        date: { gte: startOfDay, lte: endOfDay }
+    const { dutyHours, otHours } = dutyAndOvertime(attendance0.checkInTime, checkOutTime);
+    const attendance = await prisma.attendance.update({
+      where: { id: attendance0.id },
+      data: {
+        checkOutTime,
+        checkOutLatitude: typeof latitude === 'number' ? latitude : null,
+        checkOutLongitude: typeof longitude === 'number' ? longitude : null,
+        dutyHours,
+        otHours,
+        notes: notes ? `${attendance0.notes ? `${attendance0.notes} | ` : ''}${notes}` : attendance0.notes
       }
     });
 
-    const effectiveCheckIn = attendance?.checkInTime || '08:00';
-    const [inH, inM] = effectiveCheckIn.split(':').map(Number);
-    const [outH, outM] = checkOutTime.split(':').map(Number);
-    const inTotalMins = (inH * 60) + (inM || 0);
-    const outTotalMins = (outH * 60) + (outM || 0);
-
-    const durationMins = Math.max(0, outTotalMins - inTotalMins);
-    const dutyHours = Math.round((durationMins / 60) * 10) / 10;
-    const otHours = Math.max(0, Math.round((dutyHours - 8.0) * 10) / 10);
-
-    if (attendance) {
-      attendance = await prisma.attendance.update({
-        where: { id: attendance.id },
-        data: {
-          checkOutTime,
-          checkOutLatitude: typeof latitude === 'number' ? latitude : null,
-          checkOutLongitude: typeof longitude === 'number' ? longitude : null,
-          dutyHours,
-          otHours,
-          notes: notes ? `${attendance.notes ? `${attendance.notes} | ` : ''}${notes}` : attendance.notes
-        }
-      });
-    } else {
-      attendance = await prisma.attendance.create({
-        data: {
-          employeeId: employee.id,
-          date: startOfDay,
-          status: 'PRESENT',
-          checkInTime: effectiveCheckIn,
-          checkOutTime,
-          checkOutLatitude: typeof latitude === 'number' ? latitude : null,
-          checkOutLongitude: typeof longitude === 'number' ? longitude : null,
-          dutyHours,
-          otHours,
-          notes: notes ? String(notes).trim() : 'Auto-created on Check-Out'
-        }
-      });
-    }
-
     res.json({
       success: true,
-      message: `Checked out successfully at ${checkOutTime}. (${dutyHours} hrs worked • ${otHours} hrs OT).`,
+      message: `Checked out at ${checkOutTime}. (${dutyHours} hrs worked • ${otHours} hrs OT).`,
       attendance,
       dutyHours,
       otHours,
@@ -1485,7 +1383,7 @@ app.post('/api/rep/attendance/check-out', async (req: Request, res: Response) =>
     });
   } catch (err: any) {
     console.error('Error during rep check-out:', err);
-    res.status(500).json({ error: err.message || 'Failed to check out' });
+    res.status(400).json({ error: err.message || 'Failed to check out' });
   }
 });
 
@@ -1493,7 +1391,7 @@ app.post('/api/rep/attendance/check-out', async (req: Request, res: Response) =>
 app.get('/api/rep/salary-slip/current', async (req: Request, res: Response) => {
   try {
     const { userId, lorryId, month: qMonth, year: qYear } = req.query;
-    const employee = await getOrLinkRepEmployee(userId as string, lorryId as string);
+    const employee = await getOrLinkRepEmployee(attendanceUserId(req, userId), lorryId as string);
 
     const now = new Date();
     const month = qMonth ? parseInt(qMonth as string, 10) : (now.getMonth() + 1);
@@ -1514,7 +1412,9 @@ app.get('/api/rep/salary-slip/current', async (req: Request, res: Response) => {
     const presentDays = attendances.filter(a => a.status === 'PRESENT').length;
     const halfDays = attendances.filter(a => a.status === 'HALF_DAY').length;
     const workedDays = presentDays + (halfDays * 0.5);
-    const absentDays = attendances.filter(a => a.status === 'ABSENT').length;
+    // No check-in on a working day counts as absent.
+    const absentDays = attendances.filter(a => a.status === 'ABSENT').length
+      + missedCheckInDays(attendances, startOfMonth, endOfMonth, employee.joinDate);
     const leaveDays = attendances.filter(a => a.status === 'LEAVE').length;
     const totalDutyHours = attendances.reduce((acc, a) => acc + (a.dutyHours || 0), 0);
     const totalOtHours = attendances.reduce((acc, a) => acc + (a.otHours || 0), 0);
@@ -9845,6 +9745,7 @@ app.get('/api/hr/attendance', async (req: Request, res: Response) => {
 
     const nextDate = new Date(targetDate);
     nextDate.setDate(nextDate.getDate() + 1);
+    const isPastDay = targetDate < startOfDay(new Date());
 
     const [activeEmployees, attendances] = await Promise.all([
       prisma.employee.findMany({
@@ -9861,34 +9762,41 @@ app.get('/api/hr/attendance', async (req: Request, res: Response) => {
         include: { employee: true }
       })
     ]);
+    const autoIds = await autoTrackedEmployeeIds(activeEmployees);
 
-    // Merge so every active employee has an entry for the day (marked or pending)
+    // Merge so every active employee has an entry for the day. Reps come from the app:
+    // no check-in means absent (or "not checked in yet" today).
     const attendanceMap = new Map<string, any>(attendances.map((a: any) => [a.employeeId, a]));
     const merged = activeEmployees.map((emp: any) => {
       const record = attendanceMap.get(emp.id);
+      const auto = autoIds.has(emp.id);
       return {
         employeeId: emp.id,
         employee: emp,
         attendanceId: record?.id || null,
         date: targetDate.toISOString(),
-        status: record?.status || 'PRESENT',
+        autoTracked: auto,
+        awaitingCheckIn: auto && !record && !isPastDay,
+        status: record?.status || (auto ? 'ABSENT' : 'PRESENT'),
         checkInTime: record?.checkInTime || '',
         checkOutTime: record?.checkOutTime || '',
+        dutyHours: record?.dutyHours || 0,
         otHours: record?.otHours || 0.0,
         notes: record?.notes || ''
       };
     });
 
+    const count = (status: string) => merged.filter(m => (m.attendanceId || m.autoTracked) && !m.awaitingCheckIn && m.status === status).length;
     res.json({
       date: targetDate.toISOString(),
       attendances: merged,
       summary: {
         total: activeEmployees.length,
-        present: attendances.filter((a: any) => a.status === 'PRESENT').length,
-        halfDay: attendances.filter((a: any) => a.status === 'HALF_DAY').length,
-        absent: attendances.filter((a: any) => a.status === 'ABSENT').length,
-        leave: attendances.filter((a: any) => a.status === 'LEAVE').length,
-        unmarked: activeEmployees.length - attendances.length
+        present: count('PRESENT'),
+        halfDay: count('HALF_DAY'),
+        absent: count('ABSENT'),
+        leave: count('LEAVE'),
+        unmarked: merged.filter(m => !m.attendanceId && (!m.autoTracked || m.awaitingCheckIn)).length
       }
     });
   } catch (error: any) {
@@ -9896,44 +9804,138 @@ app.get('/api/hr/attendance', async (req: Request, res: Response) => {
   }
 });
 
+// One employee's attendance for a month, day by day, for the HR calendar view. Reps' days
+// without a check-in show as absent (working days only, from their join date, before today).
+app.get('/api/hr/attendance/calendar/:employeeId', async (req: Request, res: Response) => {
+  try {
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { id: req.params.employeeId } });
+    const now = new Date();
+    const month = parseInt(String(req.query.month || ''), 10) || now.getMonth() + 1;
+    const year = parseInt(String(req.query.year || ''), 10) || now.getFullYear();
+    const monthStart = new Date(year, month - 1, 1);
+    const monthEnd = new Date(year, month, 0, 23, 59, 59, 999);
+
+    const records = await prisma.attendance.findMany({
+      where: { employeeId: employee.id, date: { gte: monthStart, lte: monthEnd } },
+      orderBy: { date: 'asc' }
+    });
+    const autoTracked = (await autoTrackedEmployeeIds([employee])).has(employee.id);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const byDay = new Map(records.map(r => [key(new Date(r.date)), r]));
+    const today = startOfDay(now);
+    const joined = employee.joinDate ? startOfDay(new Date(employee.joinDate)) : null;
+
+    const days: { date: string; weekday: number; state: string; recorded: boolean; checkInTime: string | null; checkOutTime: string | null; dutyHours: number; otHours: number; notes: string | null }[] = [];
+    for (let d = new Date(monthStart); d <= monthEnd; d.setDate(d.getDate() + 1)) {
+      const k = key(d);
+      const r = byDay.get(k);
+      let state: string;
+      if (r) state = r.status;
+      else if (d > today) state = 'FUTURE';
+      else if (joined && d < joined) state = 'BEFORE_JOIN';
+      else if (d.getDay() === 0) state = 'DAY_OFF';
+      else if (autoTracked) state = d.getTime() === today.getTime() ? 'AWAITING' : 'ABSENT';
+      else state = 'UNMARKED';
+      days.push({
+        date: k,
+        weekday: d.getDay(),
+        state,
+        recorded: Boolean(r),
+        checkInTime: r?.checkInTime || null,
+        checkOutTime: r?.checkOutTime || null,
+        dutyHours: r?.dutyHours || 0,
+        otHours: r?.otHours || 0,
+        notes: r?.notes || null
+      });
+    }
+    const count = (st: string) => days.filter(d => d.state === st).length;
+    res.json({
+      employee,
+      autoTracked,
+      month,
+      year,
+      days,
+      totals: {
+        present: count('PRESENT'),
+        halfDay: count('HALF_DAY'),
+        absent: count('ABSENT'),
+        leave: count('LEAVE'),
+        unmarked: count('UNMARKED'),
+        dutyHours: Math.round(days.reduce((a, d) => a + d.dutyHours, 0) * 10) / 10,
+        otHours: Math.round(days.reduce((a, d) => a + d.otHours, 0) * 10) / 10
+      }
+    });
+  } catch (error: any) {
+    res.status(404).json({ error: error.message });
+  }
+});
+
+/**
+ * Saves one hand-marked attendance row. Rep rows are automatic: only leave can be marked, and
+ * only on a day they did not check in. Returns null when the row was left unchanged.
+ */
+async function saveManualAttendance(
+  row: { employeeId: string; status?: string; checkInTime?: string; checkOutTime?: string; otHours?: unknown; notes?: string },
+  day: Date,
+  autoTracked: boolean
+) {
+  const status = row.status || 'PRESENT';
+  const where = { employeeId_date: { employeeId: row.employeeId, date: day } };
+  if (autoTracked) {
+    const existing = await prisma.attendance.findUnique({ where });
+    if (existing?.checkInTime) return null;
+    if (status === 'LEAVE') {
+      return prisma.attendance.upsert({
+        where,
+        update: { status: 'LEAVE', notes: row.notes || existing?.notes || null },
+        create: { employeeId: row.employeeId, date: day, status: 'LEAVE', notes: row.notes || null }
+      });
+    }
+    // Taking leave back: the day returns to "no check-in" (absent).
+    if (existing?.status === 'LEAVE') await prisma.attendance.delete({ where: { id: existing.id } });
+    return null;
+  }
+  // Times are only changed when given, so saving the sheet never clears recorded times.
+  return prisma.attendance.upsert({
+    where,
+    update: {
+      status,
+      checkInTime: row.checkInTime !== undefined ? row.checkInTime || null : undefined,
+      checkOutTime: row.checkOutTime !== undefined ? row.checkOutTime || null : undefined,
+      otHours: parseFloat(String(row.otHours)) || 0.0,
+      notes: row.notes !== undefined ? row.notes || null : undefined
+    },
+    create: {
+      employeeId: row.employeeId,
+      date: day,
+      status,
+      checkInTime: row.checkInTime || null,
+      checkOutTime: row.checkOutTime || null,
+      otHours: parseFloat(String(row.otHours)) || 0.0,
+      notes: row.notes || null
+    }
+  });
+}
+
 app.post('/api/hr/attendance', async (req: Request, res: Response) => {
   try {
     const { employeeId, date, status, checkInTime, checkOutTime, otHours, notes } = req.body;
-    await assertOwned('employee', employeeId);
-
     if (!employeeId) {
       return res.status(400).json({ error: 'Employee ID is required.' });
     }
+    await assertOwned('employee', employeeId);
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId } });
 
     const attendanceDate = date ? new Date(date) : new Date();
     attendanceDate.setHours(0, 0, 0, 0);
 
-    const record = await prisma.attendance.upsert({
-      where: {
-        employeeId_date: {
-          employeeId,
-          date: attendanceDate
-        }
-      },
-      update: {
-        status: status || 'PRESENT',
-        checkInTime: checkInTime || null,
-        checkOutTime: checkOutTime || null,
-        otHours: parseFloat(otHours) || 0.0,
-        notes: notes !== undefined ? notes : undefined
-      },
-      create: {
-        employeeId,
-        date: attendanceDate,
-        status: status || 'PRESENT',
-        checkInTime: checkInTime || null,
-        checkOutTime: checkOutTime || null,
-        otHours: parseFloat(otHours) || 0.0,
-        notes: notes || null
-      },
-      include: { employee: true }
-    });
-
+    const autoTracked = (await autoTrackedEmployeeIds([employee])).has(employee.id);
+    if (autoTracked && status !== 'LEAVE') {
+      return res.status(400).json({ error: AUTO_ATTENDANCE_MESSAGE });
+    }
+    const record = await saveManualAttendance({ employeeId, status, checkInTime, checkOutTime, otHours, notes }, attendanceDate, autoTracked);
+    if (!record) return res.status(400).json({ error: AUTO_ATTENDANCE_MESSAGE });
     res.json(record);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
@@ -9947,13 +9949,13 @@ app.post('/api/hr/attendance/bulk', async (req: Request, res: Response) => {
     const attendanceDate = date ? new Date(date) : new Date();
     attendanceDate.setHours(0, 0, 0, 0);
 
-    let rowsToProcess = records;
+    const activeEmployees = await prisma.employee.findMany({ where: { status: 'ACTIVE' } });
+    const autoIds = await autoTrackedEmployeeIds(activeEmployees);
 
+    let rowsToProcess = records;
     if (markAllPresent) {
-      const activeEmployees = await prisma.employee.findMany({
-        where: { status: 'ACTIVE' }
-      });
-      rowsToProcess = activeEmployees.map((emp: any) => ({
+      // Reps are marked present by their own check-in, not by this button.
+      rowsToProcess = activeEmployees.filter((emp: any) => !autoIds.has(emp.id)).map((emp: any) => ({
         employeeId: emp.id,
         status: 'PRESENT',
         otHours: 0,
@@ -9965,37 +9967,28 @@ app.post('/api/hr/attendance/bulk', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'No attendance records provided.' });
     }
 
-    const saved: any[] = [];
-    for (const r of rowsToProcess) {
-      if (!r.employeeId) continue;
-      const rec = await prisma.attendance.upsert({
-        where: {
-          employeeId_date: {
-            employeeId: r.employeeId,
-            date: attendanceDate
-          }
-        },
-        update: {
-          status: r.status || 'PRESENT',
-          checkInTime: r.checkInTime || null,
-          checkOutTime: r.checkOutTime || null,
-          otHours: parseFloat(r.otHours) || 0.0,
-          notes: r.notes || null
-        },
-        create: {
-          employeeId: r.employeeId,
-          date: attendanceDate,
-          status: r.status || 'PRESENT',
-          checkInTime: r.checkInTime || null,
-          checkOutTime: r.checkOutTime || null,
-          otHours: parseFloat(r.otHours) || 0.0,
-          notes: r.notes || null
-        }
-      });
-      saved.push(rec);
+    // Rep rows from other employees lists (not active now) are still automatic.
+    const extraIds = rowsToProcess.map((r: any) => r?.employeeId).filter((id: any) => id && !activeEmployees.some(e => e.id === id));
+    if (extraIds.length) {
+      const extra = await prisma.employee.findMany({ where: { id: { in: extraIds } } });
+      for (const id of await autoTrackedEmployeeIds(extra)) autoIds.add(id);
     }
 
-    res.json({ message: `Successfully recorded attendance for ${saved.length} employees.`, count: saved.length });
+    let saved = 0;
+    let automatic = 0;
+    for (const r of rowsToProcess) {
+      if (!r?.employeeId) continue;
+      const auto = autoIds.has(r.employeeId);
+      const rec = await saveManualAttendance(r, attendanceDate, auto);
+      if (rec && !auto) saved++;
+      if (auto) automatic++;
+    }
+
+    res.json({
+      message: `Saved attendance for ${saved} staff member(s).${automatic ? ` ${automatic} rep(s) are marked automatically from their app check-in.` : ''}`,
+      count: saved,
+      automatic
+    });
   } catch (error: any) {
     res.status(400).json({ error: error.message });
   }
@@ -10157,9 +10150,14 @@ app.get('/api/hr/payroll/preview/:employeeId', async (req: Request, res: Respons
     });
 
     const workedDays = attendances.filter((a: any) => a.status === 'PRESENT').length + (attendances.filter((a: any) => a.status === 'HALF_DAY').length * 0.5);
-    const absentDays = attendances.filter((a: any) => a.status === 'ABSENT').length;
+    const autoTracked = (await autoTrackedEmployeeIds([employee])).has(employee.id);
+    // Reps: a working day with no check-in counts as absent.
+    const absentDays = attendances.filter((a: any) => a.status === 'ABSENT').length
+      + (autoTracked ? missedCheckInDays(attendances, startOfMonth, endOfMonth, employee.joinDate) : 0);
     const leaveDays = attendances.filter((a: any) => a.status === 'LEAVE').length;
     const totalOtHours = attendances.reduce((acc: number, a: any) => acc + (a.otHours || 0), 0);
+    const dutyHours = attendances.reduce((acc: number, a: any) => acc + (a.dutyHours || 0), 0);
+    const checkIns = attendances.filter((a: any) => a.checkInTime).length;
 
     // 2. Earnings calculation
     let basicSalary = employee.basicSalary;
@@ -10217,6 +10215,9 @@ app.get('/api/hr/payroll/preview/:employeeId', async (req: Request, res: Respons
     res.json({
       employee,
       period: { month, year },
+      attendanceSource: autoTracked ? 'APP_CHECK_IN' : 'MANUAL',
+      checkIns,
+      dutyHours,
       workedDays,
       absentDays,
       leaveDays,
