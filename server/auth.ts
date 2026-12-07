@@ -310,6 +310,32 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
   { prefix: '/api/supplier/', roles: ['SUPPLIER'] }
 ];
 
+/**
+ * What a rep's login may call: exactly what the rep app uses (selling, collections, returns,
+ * pre-orders, stock exchange between lorries, attendance). Everything else (payroll, expenses,
+ * bank, reports, settlement, deleting payments, cheque status, ...) is office only, so a rep's
+ * phone or token cannot reach it.
+ */
+const ID = '[^/]+';
+const REP_ALLOWED: Array<[string, RegExp]> = [
+  ['GET', /^\/api\/(settings|sales-method|products|products\/availability|customers|lorries|lorries\/transfers|routes|orders|pre-orders|reps\/my-targets|rep\/attendance\/today|rep\/salary-slip\/current)$/],
+  ['GET', new RegExp(`^/api/products/scan/${ID}$`)],
+  ['GET', new RegExp(`^/api/customers/${ID}(/(unpaid-bills|returnable-products|orders))?$`)],
+  ['GET', new RegExp(`^/api/lorries/${ID}(/(route-status|current-loading))?$`)],
+  ['GET', new RegExp(`^/api/routes/${ID}/optimized$`)],
+  ['GET', new RegExp(`^/api/orders/${ID}$`)],
+  ['POST', /^\/api\/(customers|orders|pre-orders|lorries\/transfer-stock|routes\/geofence-checkin|rep\/attendance\/check-in|rep\/attendance\/check-out)$/],
+  ['POST', new RegExp(`^/api/customers/${ID}/(payments|verify-credit-override)$`)],
+  ['POST', new RegExp(`^/api/lorries/${ID}/(bills|location)$`)],
+  ['PUT', new RegExp(`^/api/customers/${ID}$`)],
+  ['PATCH', new RegExp(`^/api/pre-orders/${ID}/cancel$`)]
+];
+
+function repMayCall(method: string, reqPath: string): boolean {
+  if (reqPath.startsWith('/api/auth/')) return true;
+  return REP_ALLOWED.some(([m, re]) => m === method && re.test(reqPath));
+}
+
 function matchesPrefix(reqPath: string, prefix: string): boolean {
   if (prefix.endsWith('/')) return reqPath.startsWith(prefix);
   return reqPath === prefix || reqPath.startsWith(prefix + '/');
@@ -376,6 +402,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const roles = allowedRoles(req.method, reqPath);
     if (roles && !roles.includes(authUser.role)) {
       return res.status(403).json({ error: 'You do not have permission to do this.', code: 'FORBIDDEN' });
+    }
+    if (authUser.role === 'REP' && !repMayCall(req.method, reqPath)) {
+      return res.status(403).json({ error: 'This is for the office only.', code: 'FORBIDDEN' });
     }
 
     req.authUser = authUser;

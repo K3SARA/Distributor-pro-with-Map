@@ -352,8 +352,9 @@ export const OrderService = {
     settlePreviousBills?: { orderId: string; amount: number; paymentMethod?: string }[];
     adminOverridePasscode?: string;
   }) => api.post<Order>('/orders', payload).then(r => r.data),
-  updateStatus: (id: string, status: string) =>
-    api.patch<Order>(`/orders/${id}/status`, { status }).then(r => r.data)
+  /** Cancels a bill (office only, needs the admin PIN). */
+  cancel: (id: string, payload: { adminPasscode: string; reason?: string }) =>
+    api.patch<Order>(`/orders/${id}/status`, { status: 'CANCELLED', ...payload }).then(r => r.data)
 };
 
 export interface ChequeStats {

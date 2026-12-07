@@ -19,7 +19,8 @@ import {
   Tag,
   Clock,
   X,
-  Zap
+  Zap,
+  XCircle
 } from 'lucide-react';
 import { Lorry, Customer, Order, Product, ReturnableProduct, ProductPriceTier } from '../types';
 import { LorryService, CustomerService, OrderService, ProductService } from '../services/api';
@@ -67,6 +68,39 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [warehouseProducts, setWarehouseProducts] = useState<Product[]>([]);
   const [todayOrders, setTodayOrders] = useState<Order[]>([]);
+  // Cancel a saved bill (admin PIN)
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelPin, setCancelPin] = useState('');
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  const openCancel = (order: Order) => {
+    setCancelTarget(order);
+    setCancelReason('');
+    setCancelPin('');
+    setCancelError(null);
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    if (!cancelPin.trim()) {
+      setCancelError('Enter the admin PIN.');
+      return;
+    }
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await OrderService.cancel(cancelTarget.id, { adminPasscode: cancelPin.trim(), reason: cancelReason.trim() || undefined });
+      setSuccessMessage(`Bill ${cancelTarget.orderNumber} cancelled. Its goods are back in stock and it is off the customer's balance.`);
+      setCancelTarget(null);
+      await loadData();
+    } catch (err: any) {
+      setCancelError(err.response?.data?.error || err.message || 'Could not cancel the bill.');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   // Bill Form state
   const [paperBillNumber, setPaperBillNumber] = useState<string>('');
@@ -1785,7 +1819,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {todayOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                <tr key={order.id} className={`hover:bg-slate-50/70 transition-colors ${order.status === 'CANCELLED' ? 'opacity-50 line-through decoration-slate-400' : ''}`}>
                   <td className="py-3.5 px-3.5 font-mono font-bold text-slate-900">
                     {order.orderNumber}
                   </td>
@@ -1818,7 +1852,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                             : 'bg-rose-50 text-rose-700 border border-rose-200/60'
                       }`}
                     >
-                      {order.paymentMethod} • {order.paymentStatus}
+                      {order.status === 'CANCELLED' ? 'CANCELLED' : `${order.paymentMethod} • ${order.paymentStatus}`}
                     </span>
                   </td>
                   <td className="py-3.5 px-3.5 text-right font-mono font-bold text-slate-900">
@@ -1828,6 +1862,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     {formatMoney(order.cashReceived)}
                   </td>
                   <td className="py-3 px-3 text-center">
+                    <div className="inline-flex items-center gap-1">
                     {onViewInvoice && (
                       <button
                         onClick={() => onViewInvoice(order)}
@@ -1837,6 +1872,17 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                         <Eye className="w-4 h-4" />
                       </button>
                     )}
+                    {order.status !== 'CANCELLED' && (
+                      <button
+                        type="button"
+                        onClick={() => openCancel(order)}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                        title="Cancel this bill (admin PIN)"
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </button>
+                    )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1844,6 +1890,64 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
           </table>
         </div>
       </div>
+
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" onClick={() => !cancelling && setCancelTarget(null)}>
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Cancel bill {cancelTarget.orderNumber}?</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  {cancelTarget.customer?.name || 'Walk-in'} &bull; {formatMoney(cancelTarget.netTotal)}
+                </p>
+              </div>
+              <button type="button" onClick={() => setCancelTarget(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400" disabled={cancelling}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="text-xs text-slate-600 space-y-1 bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
+              <li>• The goods go back on the lorry (or to the warehouse if the lorry's day is settled).</li>
+              <li>• The unpaid amount comes off the customer's balance.</li>
+              <li>• Cash taken on this bill must be given back to the customer.</li>
+              <li>• This can't be undone.</li>
+            </ul>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Reason</label>
+              <input
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Wrong customer, entered twice"
+                className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Admin PIN</label>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                value={cancelPin}
+                onChange={(e) => setCancelPin(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleConfirmCancel(); }}
+                className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+              />
+            </div>
+            {cancelError && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{cancelError}</div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCancelTarget(null)} disabled={cancelling} className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                Keep bill
+              </button>
+              <button type="button" onClick={handleConfirmCancel} disabled={cancelling} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 inline-flex items-center gap-1.5">
+                {cancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                Cancel bill
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* AVAILABLE STOCK OVERVIEW (FULL WIDTH, DOWN AFTER ALL) */}
       <div id="stock-overview-section" className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 sm:p-6 space-y-4">

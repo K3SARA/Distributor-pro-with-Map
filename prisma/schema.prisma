@@ -182,7 +182,8 @@ model LorryLoading {
   totalFreeItems     Int       @default(0) // Promotional free units given
   totalReturnedItems Int       @default(0)
   totalSalesAmount   Float     @default(0.0)
-  cashCollected      Float     @default(0.0)
+  cashCollected      Float     @default(0.0) // What the bills say was collected
+  cashHandedOver     Float?    // Cash actually handed over at settlement (shortage = expected - this)
   creditGiven        Float     @default(0.0)
   settledAt          DateTime?
   createdAt          DateTime  @default(now())
