@@ -180,13 +180,17 @@ export interface CustomerCreditRisk {
   reliability: CreditReliability;  // 'EXCELLENT' | 'GOOD' | 'MODERATE' | 'HIGH_RISK'
   reliabilityLabel: string;        // 'Prompt Payer', 'Good Standing', 'Moderate Risk', 'High Risk'
   aging: CustomerAging;
-  isCreditBlocked: boolean;        // true if overdue > 30 days OR balance > creditLimit
+  isCreditBlocked: boolean;        // true if overdue > 30 days OR balance > creditLimit OR credit frozen
+  isFrozen?: boolean;              // credit frozen (bounced cheque): cash only without the admin PIN
   blockReason?: string | null;     // Explanation for hard stop
   maxCreditDays: number;           // Configured threshold (e.g. 30 days)
 }
 
 export interface Customer {
   id: string;
+  creditFrozen?: boolean;
+  creditFrozenReason?: string | null;
+  creditFrozenAt?: string | null;
   code: string;
   name: string;
   companyName?: string | null;

@@ -17,6 +17,7 @@ import {
   Clock
 } from 'lucide-react';
 import { ReportService, PreOrderService } from '../services/api';
+import { NotificationBell } from '../components/NotificationBell';
 import { DashboardStats, Order } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 import { DateRangeFilter, DatePreset } from '../components/DateRangeFilter';
@@ -31,6 +32,7 @@ interface DashboardProps {
   onNavigateToInventory: () => void;
   onNavigateToExpenses?: () => void;
   onNavigateToPreOrders?: () => void;
+  onNavigateToCustomers?: () => void;
   onViewInvoice: (order: Order) => void;
 }
 
@@ -41,6 +43,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToInventory,
   onNavigateToExpenses,
   onNavigateToPreOrders,
+  onNavigateToCustomers,
   onViewInvoice
 }) => {
   const { formatMoney } = useCurrency();
@@ -144,6 +147,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <RotateCcw className="w-4 h-4 text-emerald-600" />
             <span className="truncate">Settlement</span>
           </button>
+          <NotificationBell onOpenInventory={onNavigateToInventory} onOpenCustomers={onNavigateToCustomers} />
         </div>
       </div>
 

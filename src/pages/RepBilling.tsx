@@ -77,6 +77,7 @@ import { RepBillsSummaryModal } from '../components/RepBillsSummaryModal';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { CreditRiskBadge, CustomerAgingCard } from '../components/CreditRiskBadge';
 import { AdminPasscodeModal } from '../components/AdminPasscodeModal';
+import { IncentiveTracker } from '../components/IncentiveTracker';
 import { CustomerReceiptModal } from '../components/CustomerReceiptModal';
 import { RepDirectCollectionModal } from '../components/RepDirectCollectionModal';
 import { RepDirectReturnsModal } from '../components/RepDirectReturnsModal';
@@ -1711,7 +1712,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
       }
     }
 
-    if (paymentMethod === 'CREDIT' && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
+    if ((paymentMethod === 'CREDIT' || (paymentMethod === 'CHEQUE' && selectedCustomer?.creditFrozen)) && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
       setShowAdminPasscodeModal(true);
       return;
     }
@@ -2330,6 +2331,9 @@ export const RepBilling: React.FC<RepBillingProps> = ({
                 </div>
               </div>
             ) : null}
+
+            {/* Live incentive progress (schemes set by the office); refreshes after each bill */}
+            <IncentiveTracker refreshKey={targetProgress} />
 
             {/* Geofence Auto-Checkin Floating Toast */}
             {autoCheckinToast && (
@@ -3570,7 +3574,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
                     type="button"
                     onClick={() => {
                       setPaymentMethod(m);
-                      if (m === 'CREDIT' && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
+                      if ((m === 'CREDIT' || (m === 'CHEQUE' && selectedCustomer?.creditFrozen)) && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
                         setShowAdminPasscodeModal(true);
                       }
                     }}

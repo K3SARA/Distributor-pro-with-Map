@@ -318,7 +318,7 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
  */
 const ID = '[^/]+';
 const REP_ALLOWED: Array<[string, RegExp]> = [
-  ['GET', /^\/api\/(settings|sales-method|products|products\/availability|customers|lorries|lorries\/transfers|routes|orders|pre-orders|reps\/my-targets|rep\/attendance\/today|rep\/salary-slip\/current)$/],
+  ['GET', /^\/api\/(settings|sales-method|products|products\/availability|customers|lorries|lorries\/transfers|routes|orders|pre-orders|reps\/my-targets|incentives\/my-progress|rep\/attendance\/today|rep\/salary-slip\/current)$/],
   ['GET', new RegExp(`^/api/products/scan/${ID}$`)],
   ['GET', new RegExp(`^/api/customers/${ID}(/(unpaid-bills|returnable-products|orders))?$`)],
   ['GET', new RegExp(`^/api/lorries/${ID}(/(route-status|current-loading))?$`)],

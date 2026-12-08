@@ -16,6 +16,7 @@ import {
   CreditCard,
   Briefcase,
   Award,
+  PieChart,
   LogOut,
   MapPin,
   Landmark,
@@ -85,6 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'bank-controller', label: 'Bank Controller', icon: Landmark, badge: 'Banks', badgeTone: 'pnl' },
         { id: 'expenses', label: 'Expenses & Opex', icon: TrendingDown, badge: 'Outflow', badgeTone: 'expense' },
         { id: 'pnl', label: 'Profit & Loss', icon: TrendingUp, badge: 'P&L', badgeTone: 'pnl' },
+        { id: 'profit-control', label: 'Profit & Control', icon: PieChart, badge: 'Margins', badgeTone: 'pnl' },
         { id: 'distributor-performance', label: 'Distributor Performance', icon: Award, badge: 'KPIs', badgeTone: 'pnl' },
         { id: 'reports', label: 'Reports & Audit', icon: BarChart3 },
         { id: 'settings', label: 'Fleet & Settings', icon: SettingsIcon }

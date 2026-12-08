@@ -46,6 +46,7 @@ model Product {
   distributorInventories DistributorInventory[]
   distributorPOItems     DistributorPOItem[]
   stockDispatchItems     StockDispatchItem[]
+  incentiveSchemes       IncentiveScheme[]
 }
 
 model ProductPriceTier {
@@ -227,6 +228,12 @@ model Customer {
   outstandingBalance Float    @default(0.0) // Current credit balance
   returnCreditBalance Float   @default(0.0) // Unredeemed return credits to apply to future bills
   maxCreditInvoices  Int      @default(1) // Max allowed unpaid bills before knock-off settlement required
+
+  // Credit freeze: set automatically when a cheque bounces (or by the office). While frozen the shop
+  // can buy for cash only; credit or cheque sales need the admin PIN.
+  creditFrozen       Boolean   @default(false)
+  creditFrozenReason String?
+  creditFrozenAt     DateTime?
 
   // Geolocation & Mapping
   latitude           Float?
@@ -873,6 +880,7 @@ model Distributor {
   employees      Employee[]      @relation("EmployeeDistributor")
   bankAccounts   BankAccount[]   @relation("BankAccountDistributor")
   stockMovements StockMovement[] @relation("StockMovementDistributor")
+  incentiveSchemes IncentiveScheme[] @relation("IncentiveSchemeDistributor")
 }
 
 model DistributorInventory {
@@ -970,4 +978,30 @@ model AppSetting {
 model NumberSequence {
   key   String @id
   value Int
+}
+
+// --------------------------------------------------------
+// REP INCENTIVE SCHEMES (set by the distributor office)
+// --------------------------------------------------------
+// A rep earns the reward of the highest tier reached in each period (day, week or month).
+model IncentiveScheme {
+  id        String    @id @default(uuid())
+  name      String    // e.g. "Daily Coca Cola push"
+  period    String    @default("DAILY") // DAILY | WEEKLY | MONTHLY
+  metric    String    @default("UNITS") // UNITS (of one product) | SALES_VALUE | BILLS
+  productId String?   // Required when metric = UNITS
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tiers     String    // JSON: [{ "target": 40, "reward": 2500 }, ...] ascending by target
+  userId    String?   // One rep only; null = every rep
+  active    Boolean   @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  distributorId String?
+  distributor   Distributor? @relation("IncentiveSchemeDistributor", fields: [distributorId], references: [id])
+
+  @@index([distributorId])
 }

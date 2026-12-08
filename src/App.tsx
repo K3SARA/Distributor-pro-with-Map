@@ -47,6 +47,7 @@ const SupplierPortal = lazy(() => import('./pages/SupplierPortal').then(m => ({ 
 const DistributorPortal = lazy(() => import('./pages/DistributorPortal').then(m => ({ default: m.DistributorPortal })));
 const BankController = lazy(() => import('./pages/BankController').then(m => ({ default: m.BankController })));
 const PreOrders = lazy(() => import('./pages/PreOrders').then(m => ({ default: m.PreOrders })));
+const ProfitControl = lazy(() => import('./pages/ProfitControl').then(m => ({ default: m.ProfitControl })));
 
 const PageLoading = () => (
   <div className="flex-1 flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
@@ -195,6 +196,7 @@ export const AppContent: React.FC = () => {
               onNavigateToInventory={() => setCurrentTab('inventory')}
               onNavigateToExpenses={() => setCurrentTab('expenses')}
               onNavigateToPreOrders={() => setCurrentTab('pre-orders')}
+              onNavigateToCustomers={() => setCurrentTab('customers')}
               onViewInvoice={(order) => setActiveInvoiceOrder(order)}
             />
           )}
@@ -257,6 +259,8 @@ export const AppContent: React.FC = () => {
           {currentTab === 'expenses' && <Expenses />}
 
           {currentTab === 'pnl' && <ProfitAndLoss />}
+
+          {currentTab === 'profit-control' && <ProfitControl />}
 
           {currentTab === 'distributor-performance' && <DistributorPerformance />}
 

@@ -619,7 +619,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
       }
     }
 
-    if (paymentMethod === 'CREDIT' && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
+    if ((paymentMethod === 'CREDIT' || (paymentMethod === 'CHEQUE' && selectedCustomer?.creditFrozen)) && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
       setShowAdminPasscodeModal(true);
       return;
     }
@@ -1452,7 +1452,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     onChange={(e) => {
                       const m = e.target.value as any;
                       setPaymentMethod(m);
-                      if (m === 'CREDIT' && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
+                      if ((m === 'CREDIT' || (m === 'CHEQUE' && selectedCustomer?.creditFrozen)) && selectedCustomer?.creditRisk?.isCreditBlocked && !adminOverridePasscode) {
                         setShowAdminPasscodeModal(true);
                       }
                     }}

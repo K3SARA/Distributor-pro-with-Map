@@ -18,6 +18,7 @@ import { assertOwned, isWalkIn } from './ownership';
 import { assignUnownedRecords, moveMainStockToDefaultDistributor } from './tenancyMigration';
 import { registerPreOrderRoutes } from './preOrders';
 import { registerAssistantRoutes } from './assistant';
+import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -72,6 +73,8 @@ registerPreOrderRoutes(app, { createLorryBillInTx, sendStockError });
 
 // In-app data assistant (read-only; see server/assistant.ts).
 registerAssistantRoutes(app);
+// Route profitability, rep incentives, cheque and cash control (see server/profitControl.ts).
+registerProfitControlRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -102,7 +105,7 @@ function publicSettings() {
 
 // Helper: Calculate Customer Credit Risk, Average Days to Pay & Aging
 function computeCustomerCreditRisk(
-  customer: { id: string; creditLimit?: number | null; outstandingBalance?: number | null },
+  customer: { id: string; creditLimit?: number | null; outstandingBalance?: number | null; creditFrozen?: boolean | null; creditFrozenReason?: string | null },
   customerOrders: any[],
   settings: any
 ) {
@@ -181,10 +184,13 @@ function computeCustomerCreditRisk(
 
   const isOverdueStop = oldestUnpaidDays > maxAllowedDays;
   const isLimitStop = creditLimit > 0 && outstanding > creditLimit;
-  const isCreditBlocked = isOverdueStop || isLimitStop;
+  const isFrozen = Boolean(customer.creditFrozen);
+  const isCreditBlocked = isFrozen || isOverdueStop || isLimitStop;
 
   let blockReason: string | null = null;
-  if (isOverdueStop && isLimitStop) {
+  if (isFrozen) {
+    blockReason = `Credit frozen: ${customer.creditFrozenReason || 'set by the office'}. Cash only.`;
+  } else if (isOverdueStop && isLimitStop) {
     blockReason = `Bills ${oldestUnpaidDays} days overdue (> ${maxAllowedDays}d limit) & credit limit exceeded`;
   } else if (isOverdueStop) {
     blockReason = `Bills overdue for ${oldestUnpaidDays} days (exceeds ${maxAllowedDays}-day credit terms)`;
@@ -223,6 +229,7 @@ function computeCustomerCreditRisk(
       unpaidBillsCount
     },
     isCreditBlocked,
+    isFrozen,
     blockReason,
     maxCreditDays: maxAllowedDays
   };
@@ -1583,6 +1590,7 @@ app.get('/api/rep/salary-slip/current', async (req: Request, res: Response) => {
       salesCommission = Math.round((monthlySalesTotal * commissionRate) / 100);
     }
 
+    // Paid only when the office adds it on the payroll screen (earned incentives are shown there).
     const performanceBonus = 0;
     const grossEarnings = basicSalary + otAmount + allowances + salesCommission + performanceBonus;
 
@@ -4747,6 +4755,15 @@ async function createLorryBillInTx(tx: Prisma.TransactionClient, lorryId: string
 
   // Enforce Hard Credit Stop if this is a credit invoice (unpaid balance)
   let orderNotes = notes?.trim() || `Driver: ${lorry.driverName} (${lorry.vehicleNumber})`;
+  // A shop whose credit is frozen (bounced cheque) buys for cash only, unless the admin PIN is given.
+  if (customer.creditFrozen && (balanceAmount > 0 || paymentMethod === 'CREDIT' || paymentMethod === 'CHEQUE')) {
+    const authCheck = await verifyAdminCreditPasscode(body.adminOverridePasscode);
+    if (!authCheck.authorized) {
+      throw new Error(`HARD CREDIT STOP: ${customer.name}'s credit is frozen (${customer.creditFrozenReason || 'set by the office'}). Take cash, or enter the admin PIN to allow credit or cheque.`);
+    }
+    const frozenTag = `[Frozen-credit sale authorized by ${authCheck.name}]`;
+    orderNotes = orderNotes ? `${orderNotes} | ${frozenTag}` : frozenTag;
+  }
   if (balanceAmount > 0 || paymentMethod === 'CREDIT') {
     const unpaidCustomerOrders = await tx.order.findMany({
       where: {
@@ -6573,11 +6590,14 @@ app.put('/api/cheques/:id/status', async (req: Request, res: Response) => {
           }
         }
 
-        // Re-open debt on customer balance
+        // Re-open debt on customer balance, and freeze the shop's credit until the office lifts it.
         await tx.customer.update({
           where: { id: payment.customerId },
           data: {
-            outstandingBalance: { increment: payment.amount }
+            outstandingBalance: { increment: payment.amount },
+            creditFrozen: true,
+            creditFrozenAt: new Date(),
+            creditFrozenReason: `Cheque #${(payment as any).chequeNumber || '?'} for Rs. ${payment.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} bounced on ${new Date().toLocaleDateString('en-GB')}`
           }
         });
       }
@@ -6609,6 +6629,18 @@ app.put('/api/cheques/:id/status', async (req: Request, res: Response) => {
             outstandingBalance: { decrement: payment.amount }
           }
         });
+
+        // Lift the automatic freeze when no other cheque of this shop is still bounced.
+        const otherBounced = await tx.customerPayment.count({
+          where: { customerId: payment.customerId, id: { not: id }, chequeStatus: 'BOUNCED' } as any
+        });
+        const shop = await tx.customer.findUnique({ where: { id: payment.customerId }, select: { creditFrozen: true, creditFrozenReason: true } });
+        if (otherBounced === 0 && shop?.creditFrozen && (shop.creditFrozenReason || '').startsWith('Cheque #')) {
+          await tx.customer.update({
+            where: { id: payment.customerId },
+            data: { creditFrozen: false, creditFrozenReason: null, creditFrozenAt: null }
+          });
+        }
       }
 
       await tx.customerPayment.update({
@@ -7026,6 +7058,15 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 
       // Enforce Hard Credit Stop for registered customers if credit/unpaid
       let orderNotes = notes?.trim() || (walkInName ? `Walk-in: ${walkInName}` : 'Warehouse Direct Counter Sale');
+      // A shop whose credit is frozen (bounced cheque) buys for cash only, unless the admin PIN is given.
+      if (!isWalkIn(customer) && customer.creditFrozen && (balanceAmount > 0 || paymentMethod === 'CREDIT' || paymentMethod === 'CHEQUE')) {
+        const authCheck = await verifyAdminCreditPasscode(req.body.adminOverridePasscode);
+        if (!authCheck.authorized) {
+          throw new Error(`HARD CREDIT STOP: ${customer.name}'s credit is frozen (${customer.creditFrozenReason || 'set by the office'}). Take cash, or enter the admin PIN to allow credit or cheque.`);
+        }
+        const frozenTag = `[Frozen-credit sale authorized by ${authCheck.name}]`;
+        orderNotes = orderNotes ? `${orderNotes} | ${frozenTag}` : frozenTag;
+      }
       if (!isWalkIn(customer) && (balanceAmount > 0 || paymentMethod === 'CREDIT')) {
         const unpaidCustomerOrders = await tx.order.findMany({
           where: {
@@ -7464,6 +7505,55 @@ app.patch('/api/orders/:id/status', async (req: Request, res: Response) => {
 // Dashboard statistics with date range support
 // Distributor office: compare its own lorries/reps and routes over a period.
 // Every query below runs inside the caller's distributor scope (see server/tenancy.ts).
+// Notifications for the office dashboard bell: products at or below their minimum stock, and shops
+// whose bills are past the credit terms, about to be, or over their credit limit. Scoped like every
+// other query, so each distributor sees only its own.
+app.get('/api/notifications', async (_req: Request, res: Response) => {
+  try {
+    const settings: any = getSettings();
+    const creditDays = typeof settings.maxCreditDays === 'number' && settings.maxCreditDays > 0 ? settings.maxCreditDays : 30;
+    const DUE_SOON_DAYS = 3;
+    const DAY = 86_400_000;
+    const now = Date.now();
+
+    const [products, owing, unpaid] = await Promise.all([
+      prisma.product.findMany({ where: { isRawMaterial: false }, select: { id: true, name: true, sku: true, currentStock: true, minStockAlert: true } }),
+      prisma.customer.findMany({ where: { outstandingBalance: { gt: 0.009 } }, select: { id: true, name: true, phone: true, outstandingBalance: true, creditLimit: true, route: { select: { name: true } } } }),
+      prisma.order.findMany({ where: { status: { not: 'CANCELLED' }, balanceAmount: { gt: 0.009 } }, select: { customerId: true, createdAt: true } })
+    ]);
+
+    const lowStock = (await withBranchStock(prisma, products as any[]))
+      .filter((p: any) => p.currentStock <= p.minStockAlert)
+      .map((p: any) => ({ id: p.id, name: p.name, sku: p.sku, stock: p.currentStock, minimum: p.minStockAlert }))
+      .sort((a: any, b: any) => a.stock - b.stock);
+
+    const oldest = new Map<string, { at: number; bills: number }>();
+    for (const o of unpaid) {
+      const at = new Date(o.createdAt).getTime();
+      const cur = oldest.get(o.customerId);
+      oldest.set(o.customerId, { at: cur ? Math.min(cur.at, at) : at, bills: (cur?.bills || 0) + 1 });
+    }
+
+    const dueCustomers = owing.map(c => {
+      const o = oldest.get(c.id);
+      const daysOld = o ? Math.floor((now - o.at) / DAY) : 0;
+      const daysLeft = creditDays - daysOld;
+      const overLimit = c.creditLimit > 0 && c.outstandingBalance > c.creditLimit;
+      const status = daysLeft < 0 ? 'OVERDUE' : daysLeft <= DUE_SOON_DAYS && o ? 'DUE_SOON' : overLimit ? 'OVER_LIMIT' : null;
+      return status && {
+        id: c.id, name: c.name, phone: c.phone, route: c.route?.name || null,
+        balance: c.outstandingBalance, creditLimit: c.creditLimit, overLimit,
+        unpaidBills: o?.bills || 0, oldestDays: daysOld, daysLeft, status
+      };
+    }).filter(Boolean).sort((a: any, b: any) => a.daysLeft - b.daysLeft || b.balance - a.balance);
+
+    res.json({ creditDays, lowStock, dueCustomers });
+  } catch (error: any) {
+    console.error('[Notifications] Error:', error);
+    res.status(500).json({ error: 'Failed to load notifications' });
+  }
+});
+
 app.get('/api/reports/branch-analytics', async (req: Request, res: Response) => {
   try {
     const days = Math.min(365, Math.max(7, parseInt(String(req.query.days || '30'), 10) || 30));
@@ -10635,6 +10725,12 @@ app.get('/api/hr/payroll/preview/:employeeId', async (req: Request, res: Respons
 
     const grossEarnings = basicSalary + otAmount + allowances + salesCommission;
 
+    // Incentive rewards earned this month (Profit & Control > Rep incentives). Shown so the office can
+    // add them as the performance bonus; not added automatically.
+    const incentivesEarned = employee.userId
+      ? await earnedIncentives(employee.userId, employee.lorryId || null, startOfMonth, endOfMonth)
+      : 0;
+
     // 4. Pending Salary Advances to deduct
     const pendingAdvances = await prisma.salaryAdvance.findMany({
       where: {
@@ -10659,6 +10755,7 @@ app.get('/api/hr/payroll/preview/:employeeId', async (req: Request, res: Respons
     res.json({
       employee,
       period: { month, year },
+      incentivesEarned,
       attendanceSource: autoTracked ? 'APP_CHECK_IN' : 'MANUAL',
       checkIns,
       dutyHours,

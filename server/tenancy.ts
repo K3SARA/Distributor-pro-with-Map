@@ -46,7 +46,8 @@ export const DIRECT_SCOPED = new Set<string>([
   'LorryStockTransfer',
   'DistributorInventory',
   'DistributorPO',
-  'StockDispatch'
+  'StockDispatch',
+  'IncentiveScheme'
 ]);
 
 /**

@@ -803,6 +803,26 @@ export interface BranchAnalyticsData {
   warehouse: { units: number; value: number };
 }
 
+export interface LowStockAlert { id: string; name: string; sku: string; stock: number; minimum: number }
+export interface DueCustomerAlert {
+  id: string;
+  name: string;
+  phone: string | null;
+  route: string | null;
+  balance: number;
+  creditLimit: number;
+  overLimit: boolean;
+  unpaidBills: number;
+  oldestDays: number;
+  daysLeft: number;
+  status: 'OVERDUE' | 'DUE_SOON' | 'OVER_LIMIT';
+}
+export interface NotificationsData { creditDays: number; lowStock: LowStockAlert[]; dueCustomers: DueCustomerAlert[] }
+
+export const NotificationService = {
+  get: () => api.get<NotificationsData>('/notifications').then(r => r.data)
+};
+
 export const BranchAnalyticsService = {
   get: (days: number) => api.get<BranchAnalyticsData>('/reports/branch-analytics', { params: { days } }).then(r => r.data)
 };
@@ -1074,3 +1094,120 @@ export const DistributorService = {
     api.post<{ success: boolean; message: string; dispatch: StockDispatch }>(`/distributor/dispatches/${dispatchId}/receive`).then(r => r.data)
 };
 
+
+// ---------- Profit & Control ----------
+
+export interface RouteProductMargin { productId: string; name: string; unit: string; units: number; freeUnits: number; sales: number; cost: number; margin: number; marginPct: number | null }
+export interface RouteProfitRow {
+  id: string;
+  name: string;
+  code: string | null;
+  bills: number;
+  shops: number;
+  sales: number;
+  resaleReturns: number;
+  netSales: number;
+  cogs: number;
+  grossMargin: number;
+  grossMarginPct: number | null;
+  fuelVehicle: number;
+  otherRouteCosts: number;
+  damageWriteOff: number;
+  commission: number;
+  netProfit: number;
+  netMarginPct: number | null;
+  costToServe: number;
+  costToServePerBill: number | null;
+  products: RouteProductMargin[];
+}
+export interface RouteProfitData {
+  from: string;
+  to: string;
+  routes: RouteProfitRow[];
+  totals: { bills: number; sales: number; resaleReturns: number; netSales: number; cogs: number; grossMargin: number; fuelVehicle: number; otherRouteCosts: number; damageWriteOff: number; commission: number; netProfit: number; costToServe: number };
+  grossMarginPct: number | null;
+  netMarginPct: number | null;
+  unallocatedLorryCosts: number;
+}
+
+export type IncentivePeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type IncentiveMetric = 'UNITS' | 'SALES_VALUE' | 'BILLS';
+export interface IncentiveTier { target: number; reward: number }
+export interface IncentiveScheme {
+  id: string;
+  name: string;
+  period: IncentivePeriod;
+  metric: IncentiveMetric;
+  productId: string | null;
+  product: { name: string; unit: string; sku: string } | null;
+  tiers: IncentiveTier[];
+  userId: string | null;
+  repName: string | null;
+  active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  notes: string | null;
+}
+export interface IncentiveSchemeInput {
+  name: string;
+  period: IncentivePeriod;
+  metric: IncentiveMetric;
+  productId?: string | null;
+  tiers: IncentiveTier[];
+  userId?: string | null;
+  active?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  notes?: string | null;
+}
+export interface IncentiveProgress {
+  schemeId: string;
+  name: string;
+  period: IncentivePeriod;
+  metric: IncentiveMetric;
+  product: { name: string; unit: string; sku: string } | null;
+  periodFrom: string;
+  periodTo: string;
+  achieved: number;
+  tiers: IncentiveTier[];
+  earned: number;
+  next: { target: number; reward: number; remaining: number } | null;
+  notes: string | null;
+}
+export interface RepIncentiveBoardRow { repId: string; repName: string; vehicle: string | null; earned: number; schemes: IncentiveProgress[] }
+
+export interface PdcCheque { id: string; amount: number; chequeNumber: string | null; bankName: string | null; chequeDate: string | null; receivedAt: string; shop: string; shopId: string | null; bucket: 'OVERDUE' | 'THIS_WEEK' | 'NEXT_30' | 'LATER' | 'NO_DATE'; daysToDate: number | null }
+export interface CashReconDay {
+  date: string;
+  lorries: { loadingNumber: string; vehicle: string; driver: string; expected: number; handedOver: number; shortage: number }[];
+  expected: number;
+  driverCash: number;
+  driverShortage: number;
+  officeCash: number;
+  cashIn: number;
+  banked: number;
+  deposits: { amount: number; account: string; reference: string | null }[];
+  notBankedRunning: number;
+}
+export interface CashControlData {
+  from: string;
+  to: string;
+  pdc: { buckets: Record<PdcCheque['bucket'], { count: number; amount: number }>; total: number; cheques: PdcCheque[] };
+  bounced: { id: string; amount: number; chequeNumber: string | null; bankName: string | null; chequeDate: string | null; bouncedDate: string | null; reason: string | null; shop: string; shopId: string | null; shopFrozen: boolean }[];
+  bouncedTotal: number;
+  frozen: { id: string; name: string; phone: string | null; route: string | null; balance: number; reason: string | null; since: string | null }[];
+  recon: CashReconDay[];
+  reconTotals: { expected: number; driverCash: number; driverShortage: number; officeCash: number; cashIn: number; banked: number; opening: number; notBanked: number };
+}
+
+export const ProfitControlService = {
+  routes: (from: string, to: string) => api.get<RouteProfitData>('/profit/routes', { params: { from, to } }).then(r => r.data),
+  schemes: () => api.get<IncentiveScheme[]>('/incentives').then(r => r.data),
+  createScheme: (data: IncentiveSchemeInput) => api.post('/incentives', data).then(r => r.data),
+  updateScheme: (id: string, data: Partial<IncentiveSchemeInput>) => api.put(`/incentives/${id}`, data).then(r => r.data),
+  deleteScheme: (id: string) => api.delete(`/incentives/${id}`).then(r => r.data),
+  board: () => api.get<RepIncentiveBoardRow[]>('/incentives/progress').then(r => r.data),
+  myProgress: () => api.get<{ earned: number; schemes: IncentiveProgress[] }>('/incentives/my-progress').then(r => r.data),
+  cashControl: (from: string, to: string) => api.get<CashControlData>('/cash-control', { params: { from, to } }).then(r => r.data),
+  setCreditFreeze: (customerId: string, frozen: boolean, reason?: string) => api.post(`/customers/${customerId}/credit-freeze`, { frozen, reason }).then(r => r.data)
+};

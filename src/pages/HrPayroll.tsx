@@ -1931,6 +1931,14 @@ const RunPayrollModal: React.FC<RunPayrollModalProps> = ({
                   )}
                   <div className="pt-1 border-t border-slate-200">
                     <label className="text-[10px] text-slate-400 block font-medium">Bonus (Optional)</label>
+                    {preview.incentivesEarned > 0 && (
+                      <div className="flex items-center justify-between gap-2 my-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10.5px] text-amber-900">
+                        <span>Incentives earned: <span className="font-mono font-semibold">{formatMoney(preview.incentivesEarned)}</span></span>
+                        {bonus !== preview.incentivesEarned && (
+                          <button type="button" onClick={() => setBonus(preview.incentivesEarned)} className="font-semibold text-amber-800 underline">Use as bonus</button>
+                        )}
+                      </div>
+                    )}
                     <input
                       type="number"
                       min="0"
