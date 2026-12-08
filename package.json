@@ -12,7 +12,7 @@
     "dev:electron": "node node_modules/electron/cli.js .",
     "dev": "node node_modules/concurrently/dist/bin/concurrently.js -k -n \"SERVER,VITE\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:vite\"",
     "build:electron": "node node_modules/typescript/bin/tsc -p tsconfig.electron.json",
-    "build:server": "node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --target=node20 --minify-syntax --sourcemap --outfile=dist-server/index.js --external:@prisma/client --external:prisma",
+    "build:server": "node scripts/build-server.js",
     "build:vite": "node node_modules/vite/bin/vite.js build",
     "build": "node scripts/prepare-prisma.js && node node_modules/vite/bin/vite.js build && node node_modules/prisma/build/index.js generate && npm run build:server",
     "build:all": "node scripts/prepare-prisma.js && node node_modules/vite/bin/vite.js build && node node_modules/prisma/build/index.js generate && npm run build:electron && npm run build:server",
