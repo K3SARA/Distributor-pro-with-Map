@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePolling } from '../utils/usePolling';
 import {
   ArrowLeft, Search, Plus, Minus, Check, ListChecks, LogOut, Loader2, ChevronRight, X, Gift, UserPlus
 } from 'lucide-react';
@@ -19,7 +20,7 @@ import { BRAND } from '../config/brand';
 type View = 'customers' | 'items' | 'review' | 'done' | 'mine';
 type CartLine = { quantity: number; freeQuantity: number };
 
-const REFRESH_MS = 15000;
+const REFRESH_MS = 30000;
 const PAYMENTS: { id: PaymentMethod; label: string }[] = [
   { id: 'CASH', label: 'Cash' },
   { id: 'CREDIT', label: 'Credit' },
@@ -102,9 +103,8 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
   useEffect(() => {
     if (view !== 'items' && view !== 'review') return;
     refreshAvailability();
-    const t = setInterval(refreshAvailability, REFRESH_MS);
-    return () => clearInterval(t);
   }, [view, refreshAvailability]);
+  usePolling(refreshAvailability, REFRESH_MS, view === 'items' || view === 'review');
 
   const loadMine = useCallback(async () => {
     setMineLoading(true);

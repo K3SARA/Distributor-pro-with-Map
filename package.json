@@ -12,19 +12,20 @@
     "dev:electron": "node node_modules/electron/cli.js .",
     "dev": "node node_modules/concurrently/dist/bin/concurrently.js -k -n \"SERVER,VITE\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:vite\"",
     "build:electron": "node node_modules/typescript/bin/tsc -p tsconfig.electron.json",
-    "build:server": "node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --target=node20 --outfile=dist-server/index.js --external:@prisma/client --external:prisma",
+    "build:server": "node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --target=node20 --minify-syntax --sourcemap --outfile=dist-server/index.js --external:@prisma/client --external:prisma",
     "build:vite": "node node_modules/vite/bin/vite.js build",
-    "build": "node scripts/prepare-prisma.js && node node_modules/vite/bin/vite.js build && node node_modules/prisma/build/index.js generate",
+    "build": "node scripts/prepare-prisma.js && node node_modules/vite/bin/vite.js build && node node_modules/prisma/build/index.js generate && npm run build:server",
     "build:all": "node scripts/prepare-prisma.js && node node_modules/vite/bin/vite.js build && node node_modules/prisma/build/index.js generate && npm run build:electron && npm run build:server",
     "dist:win": "node scripts/prepare-prisma.js && npm run build:vite && npm run build:electron && npm run build:server && node node_modules/electron-builder/cli.js --win --x64",
-    "start": "node scripts/prepare-prisma.js && node node_modules/prisma/build/index.js db push --accept-data-loss && node node_modules/tsx/dist/cli.mjs server/index.ts",
+    "start": "node scripts/prepare-prisma.js && node node_modules/prisma/build/index.js db push --accept-data-loss && node --enable-source-maps dist-server/index.js",
     "start:electron": "node node_modules/cross-env/src/bin/cross-env.js NODE_ENV=production node node_modules/electron/cli.js .",
     "prisma:generate": "node node_modules/prisma/build/index.js generate",
     "prisma:migrate": "node node_modules/prisma/build/index.js migrate dev --name init",
     "prisma:seed": "node node_modules/tsx/dist/cli.mjs prisma/seed.ts",
     "db:wipe": "node scripts/wipe-data.js",
     "use:postgres": "node -e \"require('fs').copyFileSync('prisma/schema.postgresql.prisma', 'prisma/schema.prisma')\" && prisma generate",
-    "use:sqlite": "node -e \"require('fs').writeFileSync('prisma/schema.prisma', require('fs').readFileSync('prisma/schema.prisma', 'utf8').replace(/provider = \\\"postgresql\\\"/, 'provider = \\\"sqlite\\\"'))\" && prisma generate"
+    "use:sqlite": "node -e \"require('fs').writeFileSync('prisma/schema.prisma', require('fs').readFileSync('prisma/schema.prisma', 'utf8').replace(/provider = \\\"postgresql\\\"/, 'provider = \\\"sqlite\\\"'))\" && prisma generate",
+    "start:dev-ts": "node scripts/prepare-prisma.js && node node_modules/prisma/build/index.js db push --accept-data-loss && node node_modules/tsx/dist/cli.mjs server/index.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
@@ -42,7 +43,9 @@
     "autoprefixer": "^10.4.20",
     "axios": "^1.7.9",
     "clsx": "^2.1.1",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
+    "esbuild": "^0.28.2",
     "express": "^4.21.2",
     "html5-qrcode": "^2.3.8",
     "leaflet": "^1.9.4",
@@ -58,6 +61,7 @@
     "vite": "^5.4.11"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "concurrently": "^9.1.0",
     "cross-env": "^7.0.3",
     "electron": "^33.2.1",

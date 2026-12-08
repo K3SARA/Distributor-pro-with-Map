@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { usePolling } from '../utils/usePolling';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -114,14 +115,8 @@ export const MapView: React.FC<MapViewProps> = ({
     loadFleetData();
   }, [loadFleetData]);
 
-  // Auto-refresh interval (every 15s to catch live driver pings)
-  useEffect(() => {
-    if (!autoRefresh) return;
-    const interval = setInterval(() => {
-      loadFleetData(true);
-    }, 15000);
-    return () => clearInterval(interval);
-  }, [autoRefresh, loadFleetData]);
+  // Auto-refresh every 30s to catch driver pings, only while the screen is visible.
+  usePolling(() => loadFleetData(true), 30000, autoRefresh);
 
   // 2. Initialize Leaflet Map
   useEffect(() => {

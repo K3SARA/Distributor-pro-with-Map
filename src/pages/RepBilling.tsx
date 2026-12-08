@@ -543,6 +543,16 @@ export const RepBilling: React.FC<RepBillingProps> = ({
       }).catch(() => { });
     }
 
+    // Send a position only when the lorry moved 30 m+ or 2 minutes passed since the last one.
+    let lastSent: { lat: number; lng: number; at: number } | null = null;
+    const metersBetween = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+      const R = 6371000;
+      const dLat = ((bLat - aLat) * Math.PI) / 180;
+      const dLng = ((bLng - aLng) * Math.PI) / 180;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    };
+
     const pingLocation = () => {
       if (!isGpsActive || !isMounted) return;
 
@@ -564,6 +574,9 @@ export const RepBilling: React.FC<RepBillingProps> = ({
           };
 
           setCurrentGpsCoords({ lat, lng });
+          const nowMs = Date.now();
+          if (lastSent && nowMs - lastSent.at < 120000 && metersBetween(lastSent.lat, lastSent.lng, lat, lng) < 30) return;
+          lastSent = { lat, lng, at: nowMs };
           MapService.updateDriverLocation(selectedLorryId, payload)
             .then((res: any) => {
               if (isMounted) {
@@ -595,7 +608,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
     };
 
     pingLocation();
-    const interval = setInterval(pingLocation, 15000); // sync every 15s for live route tracking
+    const interval = setInterval(pingLocation, 30000); // check every 30s; sends only if moved or 2 min passed
     return () => {
       isMounted = false;
       clearInterval(interval);

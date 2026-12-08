@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { usePolling } from '../utils/usePolling';
 import {
   Building2,
   Package,
@@ -332,9 +333,9 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(() => loadData(selectedSupplierId || undefined), 30000);
-    return () => clearInterval(interval);
   }, [selectedSupplierId]);
+
+  usePolling(() => loadData(selectedSupplierId || undefined), 60000);
 
   const handleOpenDispatchModal = () => {
     if (data?.products && data.products.length > 0) {

@@ -2,6 +2,7 @@ import './timezone';
 import express from 'express';
 import type { Request, Response } from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
@@ -42,6 +43,9 @@ const PORT = process.env.PORT || 4812;
 const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors({ origin: '*' }));
+// Gzip responses: the web app's 2 MB script goes out as about 0.5 MB, and big JSON lists
+// shrink too. Less outbound data on the host and faster loading on slow mobile data.
+app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -3986,6 +3990,17 @@ app.post('/api/lorries/:id/location', async (req: Request, res: Response) => {
 
     const now = new Date();
 
+    // Was the lorry already here? A parked lorry still sends a ping now and then (and older app
+    // versions ping every 15 s); those only refresh "last seen" and add no history row.
+    const prevPos = await prisma.lorry.findUnique({
+      where: { id },
+      select: { currentLatitude: true, currentLongitude: true }
+    });
+    const movedMeters = prevPos?.currentLatitude != null && prevPos?.currentLongitude != null
+      ? calculateDistanceKm(lat, lng, prevPos.currentLatitude, prevPos.currentLongitude) * 1000
+      : Infinity;
+    const hasMoved = movedMeters >= GPS_MIN_MOVE_METERS;
+
     // 1. Update Lorry's real-time live position
     const updatedLorry = await prisma.lorry.update({
       where: { id },
@@ -3999,8 +4014,8 @@ app.post('/api/lorries/:id/location', async (req: Request, res: Response) => {
       include: { route: true }
     });
 
-    // 2. Append breadcrumb to historical location log
-    await prisma.lorryLocationHistory.create({
+    // 2. Append breadcrumb to historical location log (only when the lorry moved)
+    if (hasMoved) await prisma.lorryLocationHistory.create({
       data: {
         lorryId: id,
         userId: userId || null,
@@ -7333,27 +7348,20 @@ app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
     }
 
     const [periodOrders, allProducts, customerBalances, lorries, periodExpenses, customerPaymentsPeriod, reps] = await Promise.all([
+      // Totals need only a few numbers per bill; full bills are loaded below for the latest 15 only.
       prisma.order.findMany({
         where: orderWhere,
-        include: {
-          customer: true,
-          lorry: true,
-          route: true,
-          items: { include: { product: true } },
-          returns: { include: { product: true } }
-        },
+        select: { id: true, status: true, netTotal: true, cashReceived: true, balanceAmount: true, paymentMethod: true, lorryId: true },
         orderBy: { createdAt: 'desc' }
       }),
-      prisma.product.findMany({
-        include: { lorryStocks: { where: currentDistributorId() ? { lorry: { distributorId: currentDistributorId() } } : undefined } }
-      }),
+      prisma.product.findMany(),
       prisma.customer.aggregate({
         _sum: { outstandingBalance: true }
       }),
       prisma.lorry.findMany({
         include: {
           route: true,
-          lorryStocks: true,
+          lorryStocks: { select: { quantity: true } },
           loadings: {
             where: {
               date: {
@@ -7361,7 +7369,8 @@ app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
                 lte: endDate
               }
             },
-            include: { items: true, expenses: true }
+            orderBy: { date: 'desc' },
+            select: { status: true, totalSalesAmount: true, cashCollected: true }
           }
         }
       }),
@@ -7492,7 +7501,18 @@ app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
       totalOutstanding: customerBalances._sum.outstandingBalance || 0,
       fleetStatus,
       repLiveStatus,
-      recentOrders: periodOrders.slice(0, 15),
+      recentOrders: await prisma.order.findMany({
+        where: orderWhere,
+        include: {
+          customer: true,
+          lorry: true,
+          route: true,
+          items: { include: { product: true } },
+          returns: { include: { product: true } }
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 15
+      }),
       lowStockItems: lowStockProducts.slice(0, 5),
       period: {
         from: startDate.toISOString(),
@@ -11638,11 +11658,24 @@ app.post('/api/distributor/dispatches/:id/receive', async (req: Request, res: Re
 const distPath = path.join(__dirname, '../dist');
 if (fs.existsSync(distPath)) {
   console.log(`[Express] Serving static web bundle from ${distPath}`);
-  app.use(express.static(distPath));
+  // Files in /assets have a content hash in their name, so a browser can keep them for a year
+  // and never download them again until a new version changes the name. index.html is always
+  // checked, so a new deploy is picked up at once.
+  app.use('/assets', express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '365d', index: false }));
+  app.use(express.static(distPath, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    }
+  }));
 
   app.get('*', (req: Request, res: Response) => {
     if (!req.path.startsWith('/api')) {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
+    } else {
+      // Unknown API address: answer at once instead of leaving the connection hanging.
+      res.status(404).json({ error: 'Not found' });
     }
   });
 }
@@ -11901,6 +11934,21 @@ async function rebrandSeededSupplier() {
 }
 
 // Settings and the login-token secret come from the database, so load them before serving requests.
+// GPS: positions closer than this to the last one are not stored again.
+const GPS_MIN_MOVE_METERS = 25;
+// GPS history older than this is deleted, so the table does not grow forever.
+const GPS_HISTORY_KEEP_DAYS = 30;
+
+async function pruneOldGpsHistory() {
+  try {
+    const cutoff = new Date(Date.now() - GPS_HISTORY_KEEP_DAYS * 24 * 60 * 60 * 1000);
+    const { count } = await prisma.lorryLocationHistory.deleteMany({ where: { recordedAt: { lt: cutoff } } });
+    if (count > 0) console.log(`[GPS] Deleted ${count} location points older than ${GPS_HISTORY_KEEP_DAYS} days.`);
+  } catch (err) {
+    console.warn('[GPS] Could not delete old location history:', err);
+  }
+}
+
 async function startServer() {
   await initAuthSecret();
   await ensureNumberingTable();
@@ -11917,6 +11965,8 @@ async function startServer() {
     console.log(`[Express Backend] Distributor Server active on http://${HOST}:${PORT}`);
     await syncFleetAndRepsToEmployees();
     await assignUnownedRecords();
+    await pruneOldGpsHistory();
+    setInterval(pruneOldGpsHistory, 24 * 60 * 60 * 1000).unref();
   });
 }
 

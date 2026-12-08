@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Menu,
   LayoutDashboard,
@@ -8,27 +8,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
-import { Dashboard } from './pages/Dashboard';
-import { MapView } from './pages/MapView';
-import { Inventory } from './pages/Inventory';
-import { LorryLoading } from './pages/LorryLoading';
-import { BillEntry } from './pages/BillEntry';
-import { RepBilling } from './pages/RepBilling';
-import { LorrySettlement } from './pages/LorrySettlement';
-import { Customers } from './pages/Customers';
-import { Reports } from './pages/Reports';
-import { ProfitAndLoss } from './pages/ProfitAndLoss';
-import { DistributorPerformance } from './pages/DistributorPerformance';
-import { Expenses } from './pages/Expenses';
-import { Settings } from './pages/Settings';
-import { Cheques } from './pages/Cheques';
-import { HrPayroll } from './pages/HrPayroll';
 import { Login } from './pages/Login';
-import { RepMobilePortal } from './pages/RepMobilePortal';
-import { SupplierPortal } from './pages/SupplierPortal';
-import { DistributorPortal } from './pages/DistributorPortal';
-import { BankController } from './pages/BankController';
-import { PreOrders } from './pages/PreOrders';
 import { InvoiceModal } from './components/InvoiceModal';
 import { CurrencyProvider, useCurrency, CURRENCIES } from './context/CurrencyContext';
 import { Order, User } from './types';
@@ -41,6 +21,34 @@ import {
 } from './services/api';
 import { FirstRunSetup } from './pages/FirstRunSetup';
 import { BRAND } from './config/brand';
+
+// Each screen is its own file, downloaded the first time it is opened, so the app starts with
+// a much smaller download (reps never download the office screens and the other way round).
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const MapView = lazy(() => import('./pages/MapView').then(m => ({ default: m.MapView })));
+const Inventory = lazy(() => import('./pages/Inventory').then(m => ({ default: m.Inventory })));
+const LorryLoading = lazy(() => import('./pages/LorryLoading').then(m => ({ default: m.LorryLoading })));
+const BillEntry = lazy(() => import('./pages/BillEntry').then(m => ({ default: m.BillEntry })));
+const RepBilling = lazy(() => import('./pages/RepBilling').then(m => ({ default: m.RepBilling })));
+const LorrySettlement = lazy(() => import('./pages/LorrySettlement').then(m => ({ default: m.LorrySettlement })));
+const Customers = lazy(() => import('./pages/Customers').then(m => ({ default: m.Customers })));
+const Reports = lazy(() => import('./pages/Reports').then(m => ({ default: m.Reports })));
+const ProfitAndLoss = lazy(() => import('./pages/ProfitAndLoss').then(m => ({ default: m.ProfitAndLoss })));
+const DistributorPerformance = lazy(() => import('./pages/DistributorPerformance').then(m => ({ default: m.DistributorPerformance })));
+const Expenses = lazy(() => import('./pages/Expenses').then(m => ({ default: m.Expenses })));
+const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
+const Cheques = lazy(() => import('./pages/Cheques').then(m => ({ default: m.Cheques })));
+const HrPayroll = lazy(() => import('./pages/HrPayroll').then(m => ({ default: m.HrPayroll })));
+const RepMobilePortal = lazy(() => import('./pages/RepMobilePortal').then(m => ({ default: m.RepMobilePortal })));
+const SupplierPortal = lazy(() => import('./pages/SupplierPortal').then(m => ({ default: m.SupplierPortal })));
+const DistributorPortal = lazy(() => import('./pages/DistributorPortal').then(m => ({ default: m.DistributorPortal })));
+const BankController = lazy(() => import('./pages/BankController').then(m => ({ default: m.BankController })));
+const PreOrders = lazy(() => import('./pages/PreOrders').then(m => ({ default: m.PreOrders })));
+
+const PageLoading = () => (
+  <div className="flex-1 flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
+);
+
 
 export const AppContent: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -105,12 +113,12 @@ export const AppContent: React.FC = () => {
 
   // 2. Enterprise Supplier Portal (Tier 1 Principal Brand)
   if (currentUser.role === 'SUPPLIER') {
-    return <SupplierPortal user={currentUser} onLogout={handleLogout} />;
+    return <Suspense fallback={<PageLoading />}><SupplierPortal user={currentUser} onLogout={handleLogout} /></Suspense>;
   }
 
   // 3. Route Sales Rep: Render dedicated Mobile Rep Portal (Separate from desktop)
   if (currentUser.role === 'REP') {
-    return <RepMobilePortal user={currentUser} onLogout={handleLogout} />;
+    return <Suspense fallback={<PageLoading />}><RepMobilePortal user={currentUser} onLogout={handleLogout} /></Suspense>;
   }
 
   // 4. Agency ERP Shell (Admin & Distributor Branches with Tenant Scoping)
@@ -175,6 +183,7 @@ export const AppContent: React.FC = () => {
 
         {/* Dynamic Page Views with bottom padding for mobile bar */}
         <div className={`flex-1 ${currentTab === 'fleet-map' ? 'h-full overflow-hidden flex flex-col' : 'overflow-y-auto'} pb-16 md:pb-0`}>
+          <Suspense fallback={<PageLoading />}>
           {currentTab === 'dashboard' && (
             <Dashboard
               onNavigateToLoading={() => setCurrentTab('lorry-loading')}
@@ -251,6 +260,7 @@ export const AppContent: React.FC = () => {
           {currentTab === 'settings' && <Settings />}
 
           {currentTab === 'bank-controller' && <BankController />}
+          </Suspense>
         </div>
 
         {/* Mobile Bottom Navigation Bar (md:hidden) */}

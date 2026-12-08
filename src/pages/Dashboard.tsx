@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { usePolling } from '../utils/usePolling';
 import {
   TrendingUp,
   TrendingDown,
@@ -66,13 +67,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   useEffect(() => {
     fetchStats(dateRange.from, dateRange.to);
     activeRangeRef.current = dateRange;
-
-    // Periodic sync
-    const interval = setInterval(() => {
-      fetchStats(activeRangeRef.current.from, activeRangeRef.current.to);
-    }, 12000);
-    return () => clearInterval(interval);
   }, [dateRange]);
+
+  // Refresh every minute, only while the screen is visible.
+  usePolling(() => fetchStats(activeRangeRef.current.from, activeRangeRef.current.to), 60000);
 
   const handleDateRangeChange = (range: { from: string; to: string; preset: DatePreset }) => {
     setDatePreset(range.preset);
