@@ -745,7 +745,102 @@ export const EnterpriseSupplierService = {
     api.post<any>('/supplier-portal/dispatch', payload).then(r => r.data),
   getSuppliers: () =>
     api.get<Supplier[]>('/supplier-portal/suppliers').then(r => r.data),
+  getAnalytics: (days: number) =>
+    api.get<NetworkAnalyticsData>('/supplier-portal/analytics', { params: { days } }).then(r => r.data),
 };
+
+export interface AssistantReply { text: string; suggestions?: string[] }
+
+/** Asks the built-in data assistant one question; it answers from the live data, within the user's scope. */
+export const askAssistant = (question: string) =>
+  api.post<AssistantReply>('/assistant/ask', { question }).then(r => r.data);
+
+export interface BranchUnitStats {
+  id: string;
+  kind: 'LORRY' | 'COUNTER';
+  name: string;
+  vehicleNumber: string;
+  repName: string;
+  sales: number;
+  bills: number;
+  avgBill: number;
+  cashSales: number;
+  creditSales: number;
+  chequeSales: number;
+  collections: number;
+  returns: number;
+  returnRate: number;
+  expenses: number;
+  expenseRate: number;
+  stockUnits: number;
+  stockValue: number;
+  monthSales: number;
+  monthlyTarget: number;
+  targetPct: number | null;
+}
+
+export interface BranchRouteStats {
+  id: string;
+  name: string;
+  sales: number;
+  outstanding: number;
+  creditLimit: number;
+  customers: number;
+  activeCustomers: number;
+  coverage: number;
+}
+
+export interface BranchAnalyticsData {
+  from: string;
+  to: string;
+  days: number;
+  bucket: 'day' | 'week';
+  monthStart: string;
+  units: BranchUnitStats[];
+  routes: BranchRouteStats[];
+  trend: Array<Record<string, number | string>>;
+  topProducts: Array<{ name: string; total: number; units: number; byUnit: Record<string, number> }>;
+  warehouse: { units: number; value: number };
+}
+
+export const BranchAnalyticsService = {
+  get: (days: number) => api.get<BranchAnalyticsData>('/reports/branch-analytics', { params: { days } }).then(r => r.data)
+};
+
+export interface NetworkDistributorStats {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  sales: number;
+  bills: number;
+  avgBill: number;
+  cashSales: number;
+  creditSales: number;
+  chequeSales: number;
+  collections: number;
+  returns: number;
+  returnRate: number;
+  outstanding: number;
+  creditLimit: number;
+  customers: number;
+  activeCustomers: number;
+  coverage: number;
+  reps: number;
+  stockUnits: number;
+  stockValue: number;
+}
+
+export interface NetworkAnalyticsData {
+  from: string;
+  to: string;
+  days: number;
+  bucket: 'day' | 'week';
+  distributors: NetworkDistributorStats[];
+  /** One row per day or week: { date, [distributorId]: sales } */
+  trend: Array<Record<string, number | string>>;
+  topProducts: Array<{ name: string; total: number; units: number; byDist: Record<string, number> }>;
+}
 
 export interface DistributorPerformanceData {
   timeframe: string;

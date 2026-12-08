@@ -10,6 +10,9 @@ import {
 import { Sidebar } from './components/Sidebar';
 import { Login } from './pages/Login';
 import { InvoiceModal } from './components/InvoiceModal';
+
+// The chat assistant loads only when an office or head-office screen is open.
+const ChatAssistant = lazy(() => import('./components/ChatAssistant').then(m => ({ default: m.ChatAssistant })));
 import { CurrencyProvider, useCurrency, CURRENCIES } from './context/CurrencyContext';
 import { Order, User } from './types';
 import {
@@ -291,6 +294,10 @@ export const AppContent: React.FC = () => {
         order={activeInvoiceOrder}
         onClose={() => setActiveInvoiceOrder(null)}
       />
+
+      <Suspense fallback={null}>
+        <ChatAssistant />
+      </Suspense>
     </div>
   );
 };

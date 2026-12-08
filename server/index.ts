@@ -17,6 +17,7 @@ import { currentDistributorId, runUnscoped } from './tenancy';
 import { assertOwned, isWalkIn } from './ownership';
 import { assignUnownedRecords, moveMainStockToDefaultDistributor } from './tenancyMigration';
 import { registerPreOrderRoutes } from './preOrders';
+import { registerAssistantRoutes } from './assistant';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -68,6 +69,9 @@ app.get('/api/health', (_req, res) => {
 
 // Pre-order selling (take -> load -> confirm)
 registerPreOrderRoutes(app, { createLorryBillInTx, sendStockError });
+
+// In-app data assistant (read-only; see server/assistant.ts).
+registerAssistantRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -773,6 +777,134 @@ app.delete('/api/users/:id', async (req: Request, res: Response) => {
 // ========================================================
 
 // 1. Supplier Dashboard Overview
+// Head office: compare every distributor over a period (sales trend, payment mix, credit, stock, reach).
+app.get('/api/supplier-portal/analytics', async (req: Request, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(7, parseInt(String(req.query.days || '30'), 10) || 30));
+    const to = new Date();
+    to.setHours(23, 59, 59, 999);
+    const from = new Date(to);
+    from.setDate(from.getDate() - (days - 1));
+    from.setHours(0, 0, 0, 0);
+    const bucket: 'day' | 'week' = days <= 31 ? 'day' : 'week';
+
+    const [distributors, orders, payments, customers, reps, inventories] = await Promise.all([
+      prisma.distributor.findMany({ select: { id: true, code: true, name: true, isActive: true }, orderBy: { code: 'asc' } }),
+      prisma.order.findMany({
+        where: { status: { not: 'CANCELLED' }, distributorId: { not: null }, createdAt: { gte: from, lte: to } },
+        select: {
+          distributorId: true, customerId: true, createdAt: true, netTotal: true, cashReceived: true,
+          paymentMethod: true, returnAmount: true,
+          items: { select: { productId: true, quantity: true, lineTotal: true, product: { select: { name: true } } } }
+        }
+      }),
+      prisma.customerPayment.findMany({
+        where: { createdAt: { gte: from, lte: to } },
+        select: { amount: true, customer: { select: { distributorId: true } } }
+      }),
+      prisma.customer.findMany({
+        where: { distributorId: { not: null } },
+        select: { distributorId: true, outstandingBalance: true, creditLimit: true }
+      }),
+      prisma.user.findMany({ where: { role: 'REP', status: 'ACTIVE', distributorId: { not: null } }, select: { distributorId: true } }),
+      prisma.distributorInventory.findMany({
+        select: { distributorId: true, stockQuantity: true, product: { select: { unitPrice: true } } }
+      })
+    ]);
+
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const stats = new Map(distributors.map(d => [d.id, {
+      id: d.id, code: d.code, name: d.name, isActive: d.isActive,
+      sales: 0, bills: 0, cashSales: 0, creditSales: 0, chequeSales: 0, collections: 0, returns: 0,
+      outstanding: 0, creditLimit: 0, customers: 0, activeCustomers: 0, reps: 0, stockUnits: 0, stockValue: 0,
+      _active: new Set<string>()
+    }]));
+
+    // Trend buckets: one per day, or per week (starting on the period's first day).
+    const bucketKey = (d: Date) => {
+      const dayIndex = Math.floor((new Date(d).setHours(0, 0, 0, 0) - from.getTime()) / 86400000);
+      return bucket === 'day' ? dayIndex : Math.floor(dayIndex / 7);
+    };
+    const bucketCount = bucket === 'day' ? days : Math.ceil(days / 7);
+    const trend = Array.from({ length: bucketCount }, (_, b) => {
+      const start = new Date(from);
+      start.setDate(start.getDate() + (bucket === 'day' ? b : b * 7));
+      const row: Record<string, number | string> = { date: start.toISOString().slice(0, 10) };
+      distributors.forEach(d => { row[d.id] = 0; });
+      return row;
+    });
+
+    const productTotals = new Map<string, { name: string; total: number; units: number; byDist: Record<string, number> }>();
+
+    for (const o of orders) {
+      const st = stats.get(o.distributorId as string);
+      if (!st) continue;
+      const net = o.netTotal || 0;
+      st.sales += net;
+      st.bills += 1;
+      st.returns += o.returnAmount || 0;
+      st._active.add(o.customerId);
+      if (o.paymentMethod === 'CHEQUE') st.chequeSales += net;
+      else {
+        const cash = Math.min(Math.max(net, 0), Math.max(o.cashReceived || 0, 0));
+        st.cashSales += cash;
+        st.creditSales += Math.max(0, net - cash);
+      }
+      const b = bucketKey(o.createdAt);
+      if (trend[b]) trend[b][st.id] = (trend[b][st.id] as number) + net;
+      for (const it of o.items) {
+        const pt = productTotals.get(it.productId) || { name: it.product?.name || 'Unknown', total: 0, units: 0, byDist: {} };
+        pt.total += it.lineTotal || 0;
+        pt.units += it.quantity || 0;
+        pt.byDist[st.id] = (pt.byDist[st.id] || 0) + (it.lineTotal || 0);
+        productTotals.set(it.productId, pt);
+      }
+    }
+    for (const pmt of payments) {
+      const st = stats.get(pmt.customer?.distributorId as string);
+      if (st) st.collections += pmt.amount || 0;
+    }
+    for (const c of customers) {
+      const st = stats.get(c.distributorId as string);
+      if (!st) continue;
+      st.customers += 1;
+      st.outstanding += c.outstandingBalance || 0;
+      st.creditLimit += c.creditLimit || 0;
+    }
+    for (const r of reps) {
+      const st = stats.get(r.distributorId as string);
+      if (st) st.reps += 1;
+    }
+    for (const inv of inventories) {
+      const st = stats.get(inv.distributorId);
+      if (!st) continue;
+      st.stockUnits += inv.stockQuantity || 0;
+      st.stockValue += (inv.stockQuantity || 0) * (inv.product?.unitPrice || 0);
+    }
+
+    const result = [...stats.values()].map(({ _active, ...st }) => ({
+      ...st,
+      activeCustomers: _active.size,
+      sales: round(st.sales), cashSales: round(st.cashSales), creditSales: round(st.creditSales),
+      chequeSales: round(st.chequeSales), collections: round(st.collections), returns: round(st.returns),
+      outstanding: round(st.outstanding), creditLimit: round(st.creditLimit), stockValue: round(st.stockValue),
+      avgBill: st.bills ? round(st.sales / st.bills) : 0,
+      returnRate: st.sales + st.returns > 0 ? round((st.returns / (st.sales + st.returns)) * 100) : 0,
+      coverage: st.customers ? round((_active.size / st.customers) * 100) : 0
+    }));
+
+    const topProducts = [...productTotals.values()]
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8)
+      .map(p => ({ ...p, total: round(p.total) }));
+
+    res.json({ from: from.toISOString(), to: to.toISOString(), days, bucket, distributors: result, trend, topProducts });
+  } catch (error: any) {
+    console.error('[API Supplier Analytics] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/api/supplier-portal/dashboard', async (req: Request, res: Response) => {
   try {
     const { supplierId } = req.query;
@@ -7330,6 +7462,156 @@ app.patch('/api/orders/:id/status', async (req: Request, res: Response) => {
 // ========================================================
 
 // Dashboard statistics with date range support
+// Distributor office: compare its own lorries/reps and routes over a period.
+// Every query below runs inside the caller's distributor scope (see server/tenancy.ts).
+app.get('/api/reports/branch-analytics', async (req: Request, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(7, parseInt(String(req.query.days || '30'), 10) || 30));
+    const to = new Date();
+    to.setHours(23, 59, 59, 999);
+    const from = new Date(to);
+    from.setDate(from.getDate() - (days - 1));
+    from.setHours(0, 0, 0, 0);
+    const monthStart = new Date(to.getFullYear(), to.getMonth(), 1);
+    const bucket: 'day' | 'week' = days <= 31 ? 'day' : 'week';
+    const COUNTER = 'COUNTER';
+
+    const [lorries, routes, orders, monthOrders, payments, customers, expenses, lorryStocks, reps, inventory] = await Promise.all([
+      prisma.lorry.findMany({ select: { id: true, vehicleNumber: true, driverName: true }, orderBy: { vehicleNumber: 'asc' } }),
+      prisma.route.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+      prisma.order.findMany({
+        where: { status: { not: 'CANCELLED' }, createdAt: { gte: from, lte: to } },
+        select: {
+          lorryId: true, customerId: true, createdAt: true, netTotal: true, cashReceived: true, paymentMethod: true, returnAmount: true,
+          customer: { select: { routeId: true } },
+          items: { select: { productId: true, quantity: true, lineTotal: true, product: { select: { name: true } } } }
+        }
+      }),
+      prisma.order.findMany({
+        where: { status: { not: 'CANCELLED' }, createdAt: { gte: monthStart, lte: to }, lorryId: { not: null } },
+        select: { lorryId: true, netTotal: true }
+      }),
+      prisma.customerPayment.findMany({ where: { createdAt: { gte: from, lte: to } }, select: { amount: true, lorryId: true } }),
+      prisma.customer.findMany({ select: { id: true, routeId: true, outstandingBalance: true, creditLimit: true, code: true } }),
+      prisma.expense.findMany({ where: { date: { gte: from, lte: to } }, select: { amount: true, lorryId: true } }),
+      prisma.lorryStock.findMany({ select: { lorryId: true, quantity: true, product: { select: { unitPrice: true } } } }),
+      prisma.user.findMany({ where: { role: 'REP', lorryId: { not: null } }, select: { fullName: true, lorryId: true, monthlyTarget: true } }),
+      prisma.distributorInventory.findMany({ select: { stockQuantity: true, product: { select: { unitPrice: true } } } })
+    ]);
+
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const repByLorry = new Map(reps.map(r => [r.lorryId as string, r]));
+    const blank = () => ({
+      sales: 0, bills: 0, cashSales: 0, creditSales: 0, chequeSales: 0, collections: 0, returns: 0, expenses: 0,
+      stockUnits: 0, stockValue: 0, monthSales: 0
+    });
+    const units = new Map<string, any>(lorries.map(l => {
+      const rep = repByLorry.get(l.id);
+      return [l.id, {
+        id: l.id, kind: 'LORRY', name: rep?.fullName ? `${l.vehicleNumber} · ${rep.fullName}` : `${l.vehicleNumber} · ${l.driverName}`,
+        vehicleNumber: l.vehicleNumber, repName: rep?.fullName || l.driverName, monthlyTarget: rep?.monthlyTarget || 0, ...blank()
+      }];
+    }));
+    units.set(COUNTER, { id: COUNTER, kind: 'COUNTER', name: 'Counter sales', vehicleNumber: '', repName: '', monthlyTarget: 0, ...blank() });
+    const unitOf = (lorryId: string | null | undefined) => units.get(lorryId && units.has(lorryId) ? lorryId : COUNTER);
+
+    const routeStats = new Map<string, any>(routes.map(r => [r.id, { id: r.id, name: r.name, sales: 0, outstanding: 0, creditLimit: 0, customers: 0, _active: new Set<string>() }]));
+    const NO_ROUTE = 'NO_ROUTE';
+    routeStats.set(NO_ROUTE, { id: NO_ROUTE, name: 'No route', sales: 0, outstanding: 0, creditLimit: 0, customers: 0, _active: new Set<string>() });
+    const routeOf = (routeId: string | null | undefined) => routeStats.get(routeId && routeStats.has(routeId) ? routeId : NO_ROUTE);
+
+    const bucketCount = bucket === 'day' ? days : Math.ceil(days / 7);
+    const trend = Array.from({ length: bucketCount }, (_, b) => {
+      const start = new Date(from);
+      start.setDate(start.getDate() + (bucket === 'day' ? b : b * 7));
+      const row: Record<string, number | string> = { date: start.toISOString().slice(0, 10) };
+      units.forEach((_u, id) => { row[id] = 0; });
+      return row;
+    });
+    const bucketKey = (d: Date) => {
+      const dayIndex = Math.floor((new Date(d).setHours(0, 0, 0, 0) - from.getTime()) / 86400000);
+      return bucket === 'day' ? dayIndex : Math.floor(dayIndex / 7);
+    };
+    const productTotals = new Map<string, { name: string; total: number; units: number; byUnit: Record<string, number> }>();
+
+    for (const o of orders) {
+      const u = unitOf(o.lorryId);
+      const net = o.netTotal || 0;
+      u.sales += net;
+      u.bills += 1;
+      u.returns += o.returnAmount || 0;
+      if (o.paymentMethod === 'CHEQUE') u.chequeSales += net;
+      else {
+        const cash = Math.min(Math.max(net, 0), Math.max(o.cashReceived || 0, 0));
+        u.cashSales += cash;
+        u.creditSales += Math.max(0, net - cash);
+      }
+      const b = bucketKey(o.createdAt);
+      if (trend[b]) trend[b][u.id] = (trend[b][u.id] as number) + net;
+      const r = routeOf(o.customer?.routeId);
+      r.sales += net;
+      r._active.add(o.customerId);
+      for (const it of o.items) {
+        const pt = productTotals.get(it.productId) || { name: it.product?.name || 'Unknown', total: 0, units: 0, byUnit: {} };
+        pt.total += it.lineTotal || 0;
+        pt.units += it.quantity || 0;
+        pt.byUnit[u.id] = (pt.byUnit[u.id] || 0) + (it.lineTotal || 0);
+        productTotals.set(it.productId, pt);
+      }
+    }
+    for (const o of monthOrders) { const u = units.get(o.lorryId as string); if (u) u.monthSales += o.netTotal || 0; }
+    for (const pmt of payments) unitOf(pmt.lorryId).collections += pmt.amount || 0;
+    for (const e of expenses) unitOf(e.lorryId).expenses += e.amount || 0;
+    for (const ls of lorryStocks) {
+      const u = units.get(ls.lorryId);
+      if (!u) continue;
+      u.stockUnits += ls.quantity || 0;
+      u.stockValue += (ls.quantity || 0) * (ls.product?.unitPrice || 0);
+    }
+    for (const c of customers) {
+      if (c.code?.startsWith('WALK-IN')) continue;
+      const r = routeOf(c.routeId);
+      r.customers += 1;
+      r.outstanding += c.outstandingBalance || 0;
+      r.creditLimit += c.creditLimit || 0;
+    }
+
+    const unitList = [...units.values()]
+      // Counter only when it was used; lorries always, so every lorry keeps its colour.
+      .filter(u => u.kind === 'LORRY' || u.sales > 0 || u.collections > 0 || u.expenses > 0)
+      .map(u => ({
+        ...u,
+        sales: round(u.sales), cashSales: round(u.cashSales), creditSales: round(u.creditSales), chequeSales: round(u.chequeSales),
+        collections: round(u.collections), returns: round(u.returns), expenses: round(u.expenses),
+        stockValue: round(u.stockValue), monthSales: round(u.monthSales),
+        avgBill: u.bills ? round(u.sales / u.bills) : 0,
+        returnRate: u.sales + u.returns > 0 ? round((u.returns / (u.sales + u.returns)) * 100) : 0,
+        expenseRate: u.sales > 0 ? round((u.expenses / u.sales) * 100) : 0,
+        targetPct: u.monthlyTarget > 0 ? round((u.monthSales / u.monthlyTarget) * 100) : null
+      }));
+
+    const routeList = [...routeStats.values()]
+      .filter(r => r.id !== NO_ROUTE || r.customers > 0 || r.sales > 0)
+      .map(({ _active, ...r }) => ({
+        ...r, sales: round(r.sales), outstanding: round(r.outstanding), creditLimit: round(r.creditLimit),
+        activeCustomers: _active.size, coverage: r.customers ? round((_active.size / r.customers) * 100) : 0
+      }));
+
+    const warehouseUnits = inventory.reduce((a, i) => a + (i.stockQuantity || 0), 0);
+    const warehouseValue = round(inventory.reduce((a, i) => a + (i.stockQuantity || 0) * (i.product?.unitPrice || 0), 0));
+
+    res.json({
+      from: from.toISOString(), to: to.toISOString(), days, bucket, monthStart: monthStart.toISOString(),
+      units: unitList, routes: routeList, trend,
+      topProducts: [...productTotals.values()].sort((a, b) => b.total - a.total).slice(0, 8).map(p => ({ ...p, total: round(p.total) })),
+      warehouse: { units: warehouseUnits, value: warehouseValue }
+    });
+  } catch (error: any) {
+    console.error('[API Branch Analytics] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/api/reports/dashboard-stats', async (req: Request, res: Response) => {
   try {
     const { from, to } = req.query;

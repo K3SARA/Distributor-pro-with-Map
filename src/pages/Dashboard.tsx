@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { usePolling } from '../utils/usePolling';
 import {
   TrendingUp,
@@ -20,6 +20,9 @@ import { ReportService, PreOrderService } from '../services/api';
 import { DashboardStats, Order } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 import { DateRangeFilter, DatePreset } from '../components/DateRangeFilter';
+
+// Comparison charts (recharts) load after the dashboard itself.
+const BranchAnalytics = lazy(() => import('../components/BranchAnalytics').then(m => ({ default: m.BranchAnalytics })));
 
 interface DashboardProps {
   onNavigateToLoading: () => void;
@@ -551,6 +554,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
       )}
+
+      <Suspense fallback={<div className="h-40 rounded-2xl bg-slate-100 animate-pulse" />}>
+        <BranchAnalytics />
+      </Suspense>
     </div>
   );
 };

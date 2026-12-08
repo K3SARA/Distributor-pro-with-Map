@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { usePolling } from '../utils/usePolling';
 import {
   Building2,
@@ -47,6 +47,12 @@ import { Inventory } from './Inventory';
 import { Manufacturing } from './Manufacturing';
 import { Suppliers } from './Suppliers';
 import { BackupPanel } from '../components/BackupPanel';
+
+// The map (Leaflet) is loaded only when the Live Fleet tab is opened.
+const MapView = lazy(() => import('./MapView').then(m => ({ default: m.MapView })));
+// Charts (recharts) load only when the Overview tab is shown.
+const ChatAssistant = lazy(() => import('../components/ChatAssistant').then(m => ({ default: m.ChatAssistant })));
+const NetworkAnalytics = lazy(() => import('../components/NetworkAnalytics').then(m => ({ default: m.NetworkAnalytics })));
 
 interface SupplierPortalProps {
   user: User;
@@ -481,131 +487,72 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
       )}
 
       {/* 2. TAB NAVIGATION BAR */}
-      <div className="bg-white border-b border-slate-200/90 px-4 sm:px-8 py-2 flex items-center justify-between overflow-x-auto gap-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('OVERVIEW')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'OVERVIEW'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Executive Overview</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('DISTRIBUTORS')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'DISTRIBUTORS'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Building2 className="w-4 h-4" />
-            <span>Distributors ({distributors.length}/8)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('DISTRIBUTOR_POS')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'DISTRIBUTOR_POS'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ShoppingCart className="w-4 h-4" />
-            <span>Branch POs</span>
-            {distributorPOs.filter(p => p.status === 'SUBMITTED').length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-white font-bold">
-                {distributorPOs.filter(p => p.status === 'SUBMITTED').length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('FLEET')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'FLEET'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Compass className="w-4 h-4" />
-            <span>Live Fleet Radar ({data?.lorries?.length || 0})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('PRODUCTS')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'PRODUCTS'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Product Catalog & Stock ({data?.products?.length || 0})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('DISPATCHES')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'DISPATCHES'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>Supply Dispatches (GRN)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('PERFORMANCE')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              activeTab === 'PERFORMANCE'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>Distributor Performance</span>
-          </button>
-
-          {([
-            { id: 'WAREHOUSE', label: 'Head Office Warehouse', Icon: Boxes },
-            { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
-            { id: 'SUPPLIERS', label: 'Suppliers & GRN', Icon: Building2 },
-            { id: 'BACKUP', label: 'Backup', Icon: Cloud }
-          ] as const).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === id
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500 font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Real-time Sync with Distributor ERP</span>
-        </div>
-      </div>
+      {(() => {
+        const pendingPOs = distributorPOs.filter(p => p.status === 'SUBMITTED').length;
+        const groups: { title: string; tabs: { id: typeof activeTab; label: string; Icon: React.ComponentType<{ className?: string }>; count?: string | number; alert?: number }[] }[] = [
+          {
+            title: 'Distributors',
+            tabs: [
+              { id: 'OVERVIEW', label: 'Overview', Icon: TrendingUp },
+              { id: 'DISTRIBUTORS', label: 'Distributors', Icon: Building2, count: `${distributors.length}/8` },
+              { id: 'DISTRIBUTOR_POS', label: 'Branch POs', Icon: ShoppingCart, alert: pendingPOs },
+              { id: 'PERFORMANCE', label: 'Performance', Icon: Award },
+              { id: 'FLEET', label: 'Live Fleet', Icon: Compass, count: data?.lorries?.length || 0 }
+            ]
+          },
+          {
+            title: 'Head office',
+            tabs: [
+              { id: 'PRODUCTS', label: 'Catalog', Icon: Package, count: data?.products?.length || 0 },
+              { id: 'DISPATCHES', label: 'Dispatches', Icon: Layers },
+              { id: 'WAREHOUSE', label: 'Warehouse', Icon: Boxes },
+              { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
+              { id: 'SUPPLIERS', label: 'Suppliers & GRN', Icon: Truck },
+              { id: 'BACKUP', label: 'Backup', Icon: Cloud }
+            ]
+          }
+        ];
+        return (
+          <nav className="bg-white border-b border-slate-200">
+            <div className="px-4 sm:px-8 flex flex-col 2xl:flex-row 2xl:items-stretch 2xl:gap-6">
+              {groups.map((group, gi) => (
+                <div key={group.title} className={`flex items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${gi > 0 ? 'border-t border-slate-100 2xl:border-t-0 2xl:pl-6 2xl:border-l 2xl:border-slate-200' : ''}`}>
+                  <span className="self-center w-24 shrink-0 2xl:w-auto mr-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                    {group.title}
+                  </span>
+                  {group.tabs.map(({ id, label, Icon, count, alert }) => {
+                    const active = activeTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setActiveTab(id)}
+                        className={`relative flex items-center gap-2 px-3 py-3.5 text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                        <span>{label}</span>
+                        {count !== undefined && (
+                          <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${active ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>
+                            {count}
+                          </span>
+                        )}
+                        {!!alert && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-[18px] text-center">
+                            {alert}
+                          </span>
+                        )}
+                        <span className={`absolute left-2 right-2 bottom-0 h-0.5 rounded-full transition-colors ${active ? 'bg-blue-600' : 'bg-transparent'}`} />
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </nav>
+        );
+      })()}
 
       {/* 3. MAIN PORTAL BODY */}
       <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full space-y-6">
@@ -779,6 +726,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 )}
               </div>
             </div>
+
+            <Suspense fallback={<div className="h-40 rounded-2xl bg-slate-100 animate-pulse" />}>
+              <NetworkAnalytics />
+            </Suspense>
           </div>
         )}
 
@@ -796,6 +747,12 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>{data?.lorries?.length || 0} Lorries Active</span>
               </span>
+            </div>
+
+            <div className="h-[600px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-xs flex flex-col">
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center bg-slate-100 text-xs font-semibold text-slate-500">Loading map…</div>}>
+                <MapView isVisible={activeTab === 'FLEET'} />
+              </Suspense>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2310,6 +2267,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
           onClose={() => setSelectedStockDistributor(null)}
         />
       )}
+
+      <Suspense fallback={null}>
+        <ChatAssistant headOffice />
+      </Suspense>
     </div>
   );
 };
