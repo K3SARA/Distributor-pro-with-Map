@@ -817,7 +817,8 @@ export interface DueCustomerAlert {
   daysLeft: number;
   status: 'OVERDUE' | 'DUE_SOON' | 'OVER_LIMIT';
 }
-export interface NotificationsData { creditDays: number; lowStock: LowStockAlert[]; dueCustomers: DueCustomerAlert[] }
+export interface ShopOrderAlert { id: string; number: string; at: string; shop: string; route: string | null; units: number; total: number; needsLorry: boolean }
+export interface NotificationsData { creditDays: number; lowStock: LowStockAlert[]; dueCustomers: DueCustomerAlert[]; shopOrders?: ShopOrderAlert[] }
 
 export const NotificationService = {
   get: () => api.get<NotificationsData>('/notifications').then(r => r.data)
@@ -1032,6 +1033,23 @@ export const PreOrderService = {
   }) => api.post<{ preOrder: PreOrder; order: Order; alreadyConfirmed: boolean }>(`/pre-orders/${id}/confirm`, payload).then(r => r.data),
   reject: (id: string, payload: { returnTo: 'WAREHOUSE' | 'LORRY'; reason?: string }) =>
     api.post<PreOrder>(`/pre-orders/${id}/reject`, payload).then(r => r.data),
+  /** Office: put a waiting pre-order on a lorry (null takes it off). */
+  setLorry: (id: string, lorryId: string | null) =>
+    api.patch<PreOrder>(`/pre-orders/${id}`, { lorryId }).then(r => r.data),
+};
+
+/** A shop's private ordering link (/o/<token>), opened on the shop's phone without logging in. */
+export const OrderLinkService = {
+  /** Returns the shop's link, making one if it has none. regenerate: replace it (the old one stops working). */
+  get: (customerId: string, regenerate = false) =>
+    api.post<{ token: string }>(`/customers/${customerId}/order-link`, { regenerate }).then(r => r.data.token),
+  disable: (customerId: string) => api.delete(`/customers/${customerId}/order-link`).then(() => undefined),
+  /** Full address of the link on the server this app talks to. */
+  url: (token: string) => {
+    const base = String(api.defaults.baseURL || '/api');
+    const origin = /^https?:\/\//i.test(base) ? base.replace(/\/api\/?$/, '') : window.location.origin;
+    return `${origin.replace(/\/+$/, '')}/o/${token}`;
+  }
 };
 
 export const SalesMethodService = {

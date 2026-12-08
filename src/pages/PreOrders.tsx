@@ -241,7 +241,7 @@ const OrdersStep: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900 truncate">{r.customer?.name}</p>
                       <p className="text-xs text-slate-400 mt-0.5 truncate">
-                        {r.preOrderNumber} · {r.repName || 'Office'} · {r.lorry?.vehicleNumber || 'No lorry'} · {r.itemCount} {r.itemCount === 1 ? 'item' : 'items'}
+                        {r.preOrderNumber} · {takenBy(r)} · {r.lorry?.vehicleNumber || 'No lorry'} · {r.itemCount} {r.itemCount === 1 ? 'item' : 'items'}
                       </p>
                     </div>
                     <span className="font-bold text-slate-900 text-sm tabular-nums">{formatMoney(r.estimatedTotal)}</span>
@@ -261,17 +261,41 @@ const OrdersStep: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
       {open && (
         <OrderDetail
           order={open}
+          lorries={lorries}
           onClose={() => setOpen(null)}
           onCancelled={() => { setOpen(null); load(); onChanged(); }}
+          onUpdated={updated => { setOpen(o => (o ? { ...o, ...updated } : o)); load(); onChanged(); }}
         />
       )}
     </div>
   );
 };
 
-const OrderDetail: React.FC<{ order: PreOrder; onClose: () => void; onCancelled: () => void }> = ({ order, onClose, onCancelled }) => {
+/** Who took the order: the rep, the office, or the shop itself through its order link. */
+const takenBy = (o: PreOrder) => (o.source === 'SHOP' ? 'Shop order (link)' : o.repName || 'Office');
+
+const OrderDetail: React.FC<{
+  order: PreOrder;
+  lorries: Lorry[];
+  onClose: () => void;
+  onCancelled: () => void;
+  onUpdated: (o: PreOrder) => void;
+}> = ({ order, lorries, onClose, onCancelled, onUpdated }) => {
   const { formatMoney } = useCurrency();
   const [asking, setAsking] = useState(false);
+  const [savingLorry, setSavingLorry] = useState(false);
+
+  const changeLorry = async (lorryId: string) => {
+    setSavingLorry(true);
+    setError(null);
+    try {
+      onUpdated(await PreOrderService.setLorry(order.id, lorryId || null));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSavingLorry(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = order.status === 'CONFIRMED' || order.status === 'REJECTED';
@@ -290,7 +314,7 @@ const OrderDetail: React.FC<{ order: PreOrder; onClose: () => void; onCancelled:
   return (
     <Sheet
       title={order.customer?.name}
-      subtitle={`${order.preOrderNumber} · ${order.repName || 'Office'} · ${new Date(order.createdAt).toLocaleString()}`}
+      subtitle={`${order.preOrderNumber} · ${takenBy(order)} · ${new Date(order.createdAt).toLocaleString()}`}
       onClose={onClose}
       footer={order.status === 'PENDING' ? (
         asking ? (
@@ -311,7 +335,20 @@ const OrderDetail: React.FC<{ order: PreOrder; onClose: () => void; onCancelled:
     >
       <div className="flex items-center gap-2 mb-4">
         <StatusChip status={order.status} />
-        <span className="text-xs text-slate-400">{order.lorry?.vehicleNumber || 'No lorry'}</span>
+        {order.status === 'PENDING' ? (
+          <select
+            value={order.lorryId || ''}
+            disabled={savingLorry}
+            onChange={e => changeLorry(e.target.value)}
+            aria-label="Lorry"
+            className={`text-xs rounded-lg border px-2 py-1 bg-white ${order.lorryId ? 'border-slate-200 text-slate-600' : 'border-amber-300 text-amber-800'}`}
+          >
+            <option value="">No lorry: choose one</option>
+            {lorries.map(l => <option key={l.id} value={l.id}>{l.vehicleNumber}</option>)}
+          </select>
+        ) : (
+          <span className="text-xs text-slate-400">{order.lorry?.vehicleNumber || 'No lorry'}</span>
+        )}
         {order.paymentMethod && <span className="text-xs text-slate-400">· {order.paymentMethod.toLowerCase()}</span>}
       </div>
 

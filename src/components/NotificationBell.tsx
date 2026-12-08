@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Package, Store, X, ChevronRight, RefreshCw } from 'lucide-react';
+import { Bell, Package, Store, X, ChevronRight, RefreshCw, ShoppingBag } from 'lucide-react';
 import { NotificationService, NotificationsData, DueCustomerAlert } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { usePolling } from '../utils/usePolling';
 
-type Tab = 'stock' | 'due';
+type Tab = 'stock' | 'due' | 'shop';
 
 const STATUS: Record<DueCustomerAlert['status'], { label: (c: DueCustomerAlert) => string; className: string }> = {
   OVERDUE: { label: c => `${-c.daysLeft}d overdue`, className: 'bg-red-50 text-red-700 border-red-200' },
@@ -14,9 +14,10 @@ const STATUS: Record<DueCustomerAlert['status'], { label: (c: DueCustomerAlert) 
 
 /**
  * Bell on the office dashboard: low-stock products and shops whose payment is overdue, due soon or
- * over the credit limit. Refreshes every 2 minutes while the screen is visible.
+ * over the credit limit, and orders shops sent through their order link. Refreshes every 2 minutes
+ * while the screen is visible.
  */
-export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCustomers?: () => void }> = ({ onOpenInventory, onOpenCustomers }) => {
+export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCustomers?: () => void; onOpenPreOrders?: () => void }> = ({ onOpenInventory, onOpenCustomers, onOpenPreOrders }) => {
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<NotificationsData | null>(null);
   const [open, setOpen] = useState(false);
@@ -43,13 +44,14 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
 
   const stockCount = data?.lowStock.length || 0;
   const dueCount = data?.dueCustomers.length || 0;
-  const total = stockCount + dueCount;
+  const shopCount = data?.shopOrders?.length || 0;
+  const total = stockCount + dueCount + shopCount;
   const urgent = (data?.dueCustomers.some(c => c.status === 'OVERDUE') || data?.lowStock.some(p => p.stock <= 0)) ?? false;
 
   const toggle = () => {
     if (!open) {
-      // Open on whichever list has something, preferring money owed.
-      setTab(dueCount || !stockCount ? 'due' : 'stock');
+      // Open on whichever list has something: new shop orders first, then money owed.
+      setTab(shopCount ? 'shop' : dueCount || !stockCount ? 'due' : 'stock');
       load();
     }
     setOpen(o => !o);
@@ -89,7 +91,7 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
           </div>
 
           <div className="flex gap-1 px-3 border-b border-slate-100">
-            {([['due', 'Due shops', dueCount], ['stock', 'Low stock', stockCount]] as [Tab, string, number][]).map(([id, label, n]) => (
+            {([['shop', 'Shop orders', shopCount], ['due', 'Due shops', dueCount], ['stock', 'Low stock', stockCount]] as [Tab, string, number][]).map(([id, label, n]) => (
               <button
                 key={id}
                 type="button"
@@ -104,6 +106,30 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
 
           <div className="flex-1 overflow-y-auto">
             {!data && <p className="px-4 py-8 text-center text-xs text-slate-400">Loading…</p>}
+
+            {data && tab === 'shop' && (shopCount === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-slate-500">No new orders from shop order links.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {data.shopOrders!.map(o => (
+                  <li key={o.id}>
+                    <button type="button" onClick={() => go(onOpenPreOrders)} className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-start gap-3">
+                      <div className="mt-0.5 w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0"><ShoppingBag className="w-3.5 h-3.5 text-emerald-700" /></div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[13px] font-semibold text-slate-900 truncate">{o.shop}</p>
+                          {o.needsLorry && <span className="shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold bg-amber-50 text-amber-800 border-amber-200">No lorry</span>}
+                        </div>
+                        <p className="text-[11.5px] text-slate-500 mt-0.5">
+                          <span className="font-semibold text-slate-800">{formatMoney(o.total)}</span> · {o.units} units · {o.number}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">{[o.route, new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}</p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
 
             {data && tab === 'due' && (dueCount === 0 ? (
               <p className="px-4 py-8 text-center text-xs text-slate-500">No shop is overdue, due soon or over its credit limit.</p>
@@ -159,10 +185,10 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
           {data && (
             <button
               type="button"
-              onClick={() => go(tab === 'due' ? onOpenCustomers : onOpenInventory)}
+              onClick={() => go(tab === 'shop' ? onOpenPreOrders : tab === 'due' ? onOpenCustomers : onOpenInventory)}
               className="flex items-center justify-center gap-1 px-4 py-2.5 border-t border-slate-100 text-xs font-semibold text-blue-700 hover:bg-blue-50/50"
             >
-              {tab === 'due' ? 'Open customers' : 'Open stock'} <ChevronRight className="w-3.5 h-3.5" />
+              {tab === 'shop' ? 'Open pre-orders' : tab === 'due' ? 'Open customers' : 'Open stock'} <ChevronRight className="w-3.5 h-3.5" />
             </button>
           )}
           {data && tab === 'due' && (

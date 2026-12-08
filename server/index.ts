@@ -19,6 +19,7 @@ import { assignUnownedRecords, moveMainStockToDefaultDistributor } from './tenan
 import { registerPreOrderRoutes } from './preOrders';
 import { registerAssistantRoutes } from './assistant';
 import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
+import { registerShopOrderRoutes } from './shopOrders';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -56,7 +57,8 @@ app.set('json replacer', (key: string, value: unknown) => (key === 'password' ? 
 
 // Request logging in dev
 app.use((req, _res, next) => {
-  console.log(`[API] ${req.method} ${req.url}`);
+  // Shop order links carry a secret token: keep it out of the logs.
+  console.log(`[API] ${req.method} ${req.url.replace(/^\/o\/[^/?]+/, '/o/<link>')}`);
   next();
 });
 
@@ -75,6 +77,7 @@ registerPreOrderRoutes(app, { createLorryBillInTx, sendStockError });
 registerAssistantRoutes(app);
 // Route profitability, rep incentives, cheque and cash control (see server/profitControl.ts).
 registerProfitControlRoutes(app);
+registerShopOrderRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -7516,10 +7519,17 @@ app.get('/api/notifications', async (_req: Request, res: Response) => {
     const DAY = 86_400_000;
     const now = Date.now();
 
-    const [products, owing, unpaid] = await Promise.all([
+    const [products, owing, unpaid, shopPreOrders] = await Promise.all([
       prisma.product.findMany({ where: { isRawMaterial: false }, select: { id: true, name: true, sku: true, currentStock: true, minStockAlert: true } }),
       prisma.customer.findMany({ where: { outstandingBalance: { gt: 0.009 } }, select: { id: true, name: true, phone: true, outstandingBalance: true, creditLimit: true, route: { select: { name: true } } } }),
-      prisma.order.findMany({ where: { status: { not: 'CANCELLED' }, balanceAmount: { gt: 0.009 } }, select: { customerId: true, createdAt: true } })
+      prisma.order.findMany({ where: { status: { not: 'CANCELLED' }, balanceAmount: { gt: 0.009 } }, select: { customerId: true, createdAt: true } }),
+      // Orders shops placed through their order link and that nobody has loaded yet.
+      prisma.preOrder.findMany({
+        where: { source: 'SHOP', mode: 'RESERVATION', status: 'PENDING' },
+        select: { id: true, preOrderNumber: true, createdAt: true, lorryId: true, customer: { select: { name: true, discountPercentage: true, route: { select: { name: true } } } }, items: { select: { quantity: true, lineTotal: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 50
+      })
     ]);
 
     const lowStock = (await withBranchStock(prisma, products as any[]))
@@ -7547,7 +7557,18 @@ app.get('/api/notifications', async (_req: Request, res: Response) => {
       };
     }).filter(Boolean).sort((a: any, b: any) => a.daysLeft - b.daysLeft || b.balance - a.balance);
 
-    res.json({ creditDays, lowStock, dueCustomers });
+    const shopOrders = shopPreOrders.map(p => {
+      const sub = p.items.reduce((a, i) => a + i.lineTotal, 0);
+      return {
+      id: p.id, number: p.preOrderNumber, at: p.createdAt, shop: p.customer?.name || '', route: p.customer?.route?.name || null,
+      units: p.items.reduce((a, i) => a + i.quantity, 0),
+      // Same figure the shop and the Pre-Orders page show: after the shop's discount.
+      total: Math.round((sub - (sub * (p.customer?.discountPercentage || 0)) / 100) * 100) / 100,
+      needsLorry: !p.lorryId
+    };
+    });
+
+    res.json({ creditDays, lowStock, dueCustomers, shopOrders });
   } catch (error: any) {
     console.error('[Notifications] Error:', error);
     res.status(500).json({ error: 'Failed to load notifications' });

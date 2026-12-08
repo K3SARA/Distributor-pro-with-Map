@@ -235,6 +235,10 @@ model Customer {
   creditFrozenReason String?
   creditFrozenAt     DateTime?
 
+  // Private ordering link (/o/<token>): the shop orders from its phone without logging in.
+  orderLinkToken     String?   @unique
+  orderLinkCreatedAt DateTime?
+
   // Geolocation & Mapping
   latitude           Float?
   longitude          Float?

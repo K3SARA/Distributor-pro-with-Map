@@ -191,6 +191,8 @@ export interface Customer {
   creditFrozen?: boolean;
   creditFrozenReason?: string | null;
   creditFrozenAt?: string | null;
+  orderLinkToken?: string | null;
+  orderLinkCreatedAt?: string | null;
   code: string;
   name: string;
   companyName?: string | null;
@@ -313,7 +315,7 @@ export interface PreOrder {
   userId?: string | null;
   repName?: string | null;
   status: PreOrderStatus;
-  source: 'REP' | 'OFFICE';
+  source: 'REP' | 'OFFICE' | 'SHOP';
   paymentMethod?: PaymentMethod | null;
   notes?: string | null;
   orderId?: string | null;

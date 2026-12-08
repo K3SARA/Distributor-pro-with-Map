@@ -147,7 +147,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <RotateCcw className="w-4 h-4 text-emerald-600" />
             <span className="truncate">Settlement</span>
           </button>
-          <NotificationBell onOpenInventory={onNavigateToInventory} onOpenCustomers={onNavigateToCustomers} />
+          <NotificationBell onOpenInventory={onNavigateToInventory} onOpenCustomers={onNavigateToCustomers} onOpenPreOrders={onNavigateToPreOrders} />
         </div>
       </div>
 

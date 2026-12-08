@@ -13,8 +13,10 @@ import {
   Receipt,
   Printer,
   Trash2,
-  CheckCircle2
+  CheckCircle2,
+  Link2
 } from 'lucide-react';
+import { OrderLinkModal } from '../components/OrderLinkModal';
 import { CustomerService, RouteService } from '../services/api';
 import { Customer, Order, Route, CustomerPayment } from '../types';
 import { CustomerModal } from '../components/CustomerModal';
@@ -50,6 +52,7 @@ export const Customers: React.FC<{ onViewInvoice?: (order: Order) => void }> = (
   const [customerPayments, setCustomerPayments] = useState<CustomerPayment[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [successNotification, setSuccessNotification] = useState<string | null>(null);
+  const [linkCustomer, setLinkCustomer] = useState<Customer | null>(null);
 
   const loadData = async () => {
     try {
@@ -336,6 +339,15 @@ export const Customers: React.FC<{ onViewInvoice?: (order: Order) => void }> = (
                   </button>
 
                   <button
+                    onClick={() => setLinkCustomer(c)}
+                    className={`p-1.5 rounded-xl transition ${c.orderLinkToken ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                    title={c.orderLinkToken ? 'Order link (on): send to the shop on WhatsApp' : 'Make an order link for this shop'}
+                    aria-label="Order link"
+                  >
+                    <Link2 className="w-4 h-4" />
+                  </button>
+
+                  <button
                     onClick={() => openEditModal(c)}
                     className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
                     title="Edit Client"
@@ -348,6 +360,14 @@ export const Customers: React.FC<{ onViewInvoice?: (order: Order) => void }> = (
           );
         })}
       </div>
+
+      {linkCustomer && (
+        <OrderLinkModal
+          customer={linkCustomer}
+          onClose={() => setLinkCustomer(null)}
+          onChanged={token => setCustomers(list => list.map(x => (x.id === linkCustomer.id ? { ...x, orderLinkToken: token } : x)))}
+        />
+      )}
 
       {/* History Drawer Modal (Bills & Payment Receipts) */}
       {historyCustomer && (
