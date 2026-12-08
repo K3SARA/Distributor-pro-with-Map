@@ -325,7 +325,7 @@ const REP_ALLOWED: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/api/routes/${ID}/optimized$`)],
   ['GET', new RegExp(`^/api/orders/${ID}$`)],
   ['POST', /^\/api\/(customers|orders|pre-orders|lorries\/transfer-stock|routes\/geofence-checkin|rep\/attendance\/check-in|rep\/attendance\/check-out)$/],
-  ['POST', new RegExp(`^/api/customers/${ID}/(payments|verify-credit-override)$`)],
+  ['POST', new RegExp(`^/api/customers/${ID}/(payments|verify-credit-override|order-link)$`)],
   ['POST', new RegExp(`^/api/lorries/${ID}/(bills|location)$`)],
   ['PUT', new RegExp(`^/api/customers/${ID}$`)],
   ['PATCH', new RegExp(`^/api/pre-orders/${ID}/cancel$`)]

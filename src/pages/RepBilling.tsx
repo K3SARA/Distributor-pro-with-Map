@@ -54,8 +54,10 @@ import {
   UserCheck,
   UserX,
   FileText,
-  Zap
+  Zap,
+  Link2
 } from 'lucide-react';
+import { OrderLinkModal } from '../components/OrderLinkModal';
 import {
   Customer,
   Product,
@@ -194,6 +196,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
 
   // Direct Collection & Direct Returns Modal States (Ultra-clean Mobile Options)
   const [showDirectCollectionModal, setShowDirectCollectionModal] = useState<boolean>(false);
+  const [showOrderLinkModal, setShowOrderLinkModal] = useState<boolean>(false);
   const [showDirectReturnsModal, setShowDirectReturnsModal] = useState<boolean>(false);
   const [activeReceiptPayment, setActiveReceiptPayment] = useState<CustomerPayment | null>(null);
 
@@ -2893,7 +2896,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
                 )}
 
                 {/* Direct Actions on Selected Customer */}
-                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
+                <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setShowDirectCollectionModal(true)}
@@ -2909,6 +2912,15 @@ export const RepBilling: React.FC<RepBillingProps> = ({
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span className="truncate">Return</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderLinkModal(true)}
+                    title="Send the shop its order link on WhatsApp"
+                    className="py-2 px-1.5 rounded-xl bg-green-50 hover:bg-green-100/80 active:scale-95 text-green-800 text-[11px] font-bold flex items-center justify-center gap-1 border border-green-200/80 transition cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-green-600 shrink-0" />
+                    <span className="truncate">Order link</span>
                   </button>
                 </div>
 
@@ -5308,6 +5320,16 @@ export const RepBilling: React.FC<RepBillingProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* SHOP ORDER LINK: reps make it and send it on WhatsApp; replacing it is the office's job */}
+      {showOrderLinkModal && selectedCustomer && (
+        <OrderLinkModal
+          customer={selectedCustomer}
+          canManage={false}
+          onClose={() => setShowOrderLinkModal(false)}
+          onChanged={token => setCustomers(list => list.map(x => (x.id === selectedCustomer.id ? { ...x, orderLinkToken: token } : x)))}
+        />
       )}
 
       {/* DIRECT OUTSTANDING COLLECTION MODAL */}

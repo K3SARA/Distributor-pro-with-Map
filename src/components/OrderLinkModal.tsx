@@ -22,7 +22,13 @@ const errorText = (e: any) => e?.response?.data?.error || e?.message || 'Somethi
  * The shop's private order link: the shop opens it on its phone (no app, no login), reorders its
  * usual items and the order arrives as a waiting pre-order on the lorry for its route.
  */
-export const OrderLinkModal: React.FC<{ customer: Customer; onClose: () => void; onChanged?: (token: string | null) => void }> = ({ customer, onClose, onChanged }) => {
+export const OrderLinkModal: React.FC<{
+  customer: Customer;
+  onClose: () => void;
+  onChanged?: (token: string | null) => void;
+  /** false for reps: they can make and send a link, but replacing or turning it off is the office's job. */
+  canManage?: boolean;
+}> = ({ customer, onClose, onChanged, canManage = true }) => {
   const [token, setToken] = useState<string | null>(customer.orderLinkToken || null);
   const [busy, setBusy] = useState<'make' | 'new' | 'off' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +131,11 @@ export const OrderLinkModal: React.FC<{ customer: Customer; onClose: () => void;
                 <ExternalLink className="w-3.5 h-3.5" /> Open the shop's page
               </a>
 
+              {!canManage ? (
+                <p className="border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+                  Anyone with the link can order for this shop. If it reaches the wrong person, ask the office to make a new link.
+                </p>
+              ) : (
               <div className="border-t border-slate-100 pt-3">
                 {confirm ? (
                   <div className="flex items-center justify-between gap-3">
@@ -150,6 +161,7 @@ export const OrderLinkModal: React.FC<{ customer: Customer; onClose: () => void;
                 )}
                 <p className="text-[11px] text-slate-400 mt-2">Anyone with the link can order for this shop. If it reaches the wrong person, make a new link.</p>
               </div>
+              )}
             </>
           )}
 

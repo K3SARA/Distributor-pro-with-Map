@@ -214,12 +214,16 @@ function publicError(res: Response, err: any) {
 }
 
 export function registerShopOrderRoutes(app: Express) {
-  // ---------- Office: manage a shop's link (behind login; reps are not on the allowlist)
+  // ---------- Office and reps: a shop's link (behind login). Reps may make and send a link;
+  // replacing or turning one off stays with the office (the rep allowlist has no DELETE).
   app.post('/api/customers/:id/order-link', async (req: Request, res: Response) => {
     try {
       const shop = await prisma.customer.findUnique({ where: { id: req.params.id }, select: { id: true, orderLinkToken: true } });
       if (!shop) return res.status(404).json({ error: 'Shop not found.' });
       if (shop.orderLinkToken && !req.body?.regenerate) return res.json({ token: shop.orderLinkToken });
+      if (shop.orderLinkToken && req.authUser?.role === 'REP') {
+        return res.status(403).json({ error: "Only the office can replace a shop's order link." });
+      }
       const updated = await prisma.customer.update({
         where: { id: shop.id },
         data: { orderLinkToken: newToken(), orderLinkCreatedAt: new Date() },
