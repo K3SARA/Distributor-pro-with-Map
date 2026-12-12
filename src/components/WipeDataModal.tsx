@@ -132,7 +132,7 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {isBranch
-                ? 'This cannot be undone, and only your branch\'s data is affected. If you may need it later, ask head office to download a backup first.'
+                ? 'This cannot be undone, and only your branch\'s data is affected. Download a backup of your branch first (Download Backup button) so you keep a record.'
                 : 'This cannot be undone. Download a full backup first (button above) so you can restore if needed.'}
             </span>
           </div>

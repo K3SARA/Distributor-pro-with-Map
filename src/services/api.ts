@@ -589,6 +589,21 @@ export const BackupService = {
       document.body.removeChild(a);
       return response.data;
     }),
+  /** Branch office: downloads its own branch's records as a JSON file. */
+  exportBranchData: () =>
+    api.get('/branch-data/backup', { timeout: 120000 }).then(response => {
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const code = String(response.data?.branch?.code || 'branch').replace(/[^A-Za-z0-9_-]/g, '');
+      a.download = `wasthra_${code}_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      return response.data as { counts: Record<string, number>; branch: { name?: string; code?: string } };
+    }),
   importData: (payload: any) =>
     api.post<{ success: boolean; message: string; importedCounts: Record<string, number> }>('/backup/import', payload).then(r => r.data),
   /** Head office: how many records each wipe choice would remove (one branch, or every branch). */

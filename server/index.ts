@@ -21,6 +21,7 @@ import { registerAssistantRoutes } from './assistant';
 import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
 import { registerShopOrderRoutes } from './shopOrders';
 import { registerDataWipeRoutes } from './dataWipe';
+import { registerBranchBackupRoutes, BRANCH_BACKUP_SCOPE } from './branchBackup';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -80,6 +81,7 @@ registerAssistantRoutes(app);
 registerProfitControlRoutes(app);
 registerShopOrderRoutes(app);
 registerDataWipeRoutes(app);
+registerBranchBackupRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -1775,6 +1777,10 @@ app.get('/api/backup/export', async (_req: Request, res: Response) => {
 app.post('/api/backup/import', async (req: Request, res: Response) => {
   try {
     const backup = req.body;
+    if (backup?.scope === BRANCH_BACKUP_SCOPE) {
+      // A branch's own download: a record of one branch, not a whole-system backup.
+      return res.status(400).json({ error: 'This is a branch backup (one branch\'s records). It cannot be restored as a full system backup.' });
+    }
     const data = backup.data || backup;
     if (!data) {
       return res.status(400).json({ error: 'Invalid backup format: missing "data" node.' });
