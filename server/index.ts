@@ -20,6 +20,7 @@ import { registerPreOrderRoutes } from './preOrders';
 import { registerAssistantRoutes } from './assistant';
 import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
 import { registerShopOrderRoutes } from './shopOrders';
+import { registerDataWipeRoutes } from './dataWipe';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -78,6 +79,7 @@ registerAssistantRoutes(app);
 // Route profitability, rep incentives, cheque and cash control (see server/profitControl.ts).
 registerProfitControlRoutes(app);
 registerShopOrderRoutes(app);
+registerDataWipeRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -2560,63 +2562,7 @@ app.post('/api/backup/import', async (req: Request, res: Response) => {
   }
 });
 
-// Purge all demo/transactional data and retain only default admin account
-app.post('/api/database/wipe-all', async (_req: Request, res: Response) => {
-  try {
-    await prisma.billPaymentAllocation.deleteMany();
-    await prisma.customerPayment.deleteMany();
-    await prisma.preOrderItem.deleteMany();
-    await prisma.preOrder.deleteMany();
-    await prisma.customerVisit.deleteMany();
-    await prisma.lorryStockTransferItem.deleteMany();
-    await prisma.lorryStockTransfer.deleteMany();
-    await prisma.lorryLocationHistory.deleteMany();
-    await prisma.orderReturn.deleteMany();
-    await prisma.orderItem.deleteMany();
-    await prisma.order.deleteMany();
-    await prisma.lorryLoadingItem.deleteMany();
-    await prisma.lorryLoading.deleteMany();
-    await prisma.purchaseOrderItem.deleteMany();
-    await prisma.purchaseOrder.deleteMany();
-    await prisma.payroll.deleteMany();
-    await prisma.salaryAdvance.deleteMany();
-    await prisma.attendance.deleteMany();
-    await prisma.expense.deleteMany();
-    await prisma.lorryStock.deleteMany();
-    await prisma.stockMovement.deleteMany();
-    await prisma.productionRunItem.deleteMany();
-    await prisma.productionRun.deleteMany();
-    await prisma.recipeItem.deleteMany();
-    await prisma.recipe.deleteMany();
-    await prisma.customer.deleteMany();
-    await prisma.product.deleteMany();
-    await prisma.employee.deleteMany();
-    // Head office logins (and the suppliers they are linked to) stay, so head office can sign in.
-    await prisma.user.deleteMany({ where: { role: { not: 'SUPPLIER' } } });
-    await prisma.lorry.deleteMany();
-    await prisma.route.deleteMany();
-
-    const firstDistributor = (await prisma.distributor.findFirst({ where: { code: 'DIST-01' } }))
-      || await prisma.distributor.findFirst({ orderBy: { code: 'asc' } });
-    await prisma.user.create({
-      data: {
-        username: 'admin',
-        password: hashPassword('admin123'),
-        fullName: 'Administrator',
-        role: 'ADMIN',
-        distributorId: firstDistributor?.id || null
-      }
-    });
-
-    return res.json({
-      success: true,
-      message: 'All demo and test data purged successfully. Database is now completely clean.'
-    });
-  } catch (err: any) {
-    console.error('[Database Wipe Error]', err);
-    return res.status(500).json({ error: 'Failed to wipe database: ' + err.message });
-  }
-});
+// Selective data wipe: see ./dataWipe.ts (registered with the other route modules).
 
 // ========================================================
 // 1. INVENTORY & WAREHOUSE MANAGEMENT

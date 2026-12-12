@@ -591,9 +591,23 @@ export const BackupService = {
     }),
   importData: (payload: any) =>
     api.post<{ success: boolean; message: string; importedCounts: Record<string, number> }>('/backup/import', payload).then(r => r.data),
-  wipeDatabase: () =>
-    api.post<{ success: boolean; message: string }>('/database/wipe-all').then(r => r.data)
+  /** Head office: how many records each wipe choice would remove (one branch, or every branch). */
+  wipePreview: (distributorId: string | 'ALL') =>
+    api.get<WipePreview>('/database/wipe-preview', { params: { distributorId } }).then(r => r.data),
+  /** Head office: removes the ticked data. confirm must be the word DELETE. */
+  wipe: (payload: { parts: WipePart[]; distributorId: string | 'ALL'; confirm: string }) =>
+    api.post<{ success: boolean; parts: WipePart[]; removed: Record<string, number> }>('/database/wipe', payload, { timeout: 130000 }).then(r => r.data)
 };
+
+export type WipePart = 'CUSTOMERS' | 'STOCK' | 'REPS' | 'LORRIES' | 'SALES' | 'ALL';
+export interface WipePreview {
+  SALES: { bills: number; payments: number; preOrders: number; loadings: number };
+  CUSTOMERS: { customers: number };
+  STOCK: { branchStockRows: number; lorryStockRows: number; movements: number };
+  REPS: { reps: number };
+  LORRIES: { lorries: number };
+  ALL: { routes: number; expenses: number; employees: number; bankAccounts: number; products: number };
+}
 
 export const HrService = {
   // Employees

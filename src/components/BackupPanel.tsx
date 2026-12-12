@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { Cloud, CheckCircle, AlertCircle, Download, Upload, Trash2 } from 'lucide-react';
 import { BackupService } from '../services/api';
+import { WipeDataModal } from './WipeDataModal';
 
-/** Whole-database backup, restore and demo-data wipe. Head office only. */
+/** Whole-database backup, restore and selective data wipe. Head office only. */
 export const BackupPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const [exportingBackup, setExportingBackup] = useState(false);
   const [importingBackup, setImportingBackup] = useState(false);
   const [backupSuccess, setBackupSuccess] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [wipeOpen, setWipeOpen] = useState(false);
   const loadData = async () => { onChanged?.(); };
 
   const handleExportBackup = async () => {
@@ -50,26 +52,6 @@ export const BackupPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     } finally {
       setImportingBackup(false);
       if (e.target) e.target.value = '';
-    }
-  };
-
-  const handleWipeDatabase = async () => {
-    const confirmed = window.confirm(
-      '⚠️ WARNING: Are you sure you want to completely wipe all demo data?\n\nThis will permanently delete all products, customers, bills, payments, expenses, lorries, routes and distributor staff logins. Head office logins are kept, and a fresh admin / admin123 login is created for the first distributor.'
-    );
-    if (!confirmed) return;
-
-    try {
-      setImportingBackup(true);
-      setBackupError(null);
-      const res = await BackupService.wipeDatabase();
-      setBackupSuccess(res.message);
-      setTimeout(() => setBackupSuccess(null), 8000);
-      await loadData();
-    } catch (err: any) {
-      setBackupError('Failed to wipe database: ' + (err.response?.data?.error || err.message));
-    } finally {
-      setImportingBackup(false);
     }
   };
 
@@ -156,23 +138,36 @@ export const BackupPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           </div>
         </div>
 
-        {/* Clear Demo Data */}
+        {/* Wipe data (choose what) */}
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-bold text-slate-800 block">Clear All Demo & Test Data</span>
-            <span className="text-[11px] text-slate-400">Purge all sample customers, bills, products, and expenses to start completely fresh. Keeps head office logins.</span>
+            <span className="text-xs font-bold text-slate-800 block">Wipe Data</span>
+            <span className="text-[11px] text-slate-400">Remove real or demo data. Tick what goes: customers, stock, reps, lorries, sales &amp; bills, or all. For every branch or one branch.</span>
           </div>
           <button
             type="button"
-            onClick={handleWipeDatabase}
+            onClick={() => setWipeOpen(true)}
             disabled={importingBackup}
             className="py-2 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition shrink-0 self-start sm:self-auto cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-            <span>Wipe Demo Data</span>
+            <span>Wipe Data…</span>
           </button>
         </div>
       </div>
+
+      {wipeOpen && (
+        <WipeDataModal
+          onClose={() => setWipeOpen(false)}
+          onDone={summary => {
+            setWipeOpen(false);
+            setBackupError(null);
+            setBackupSuccess(summary);
+            setTimeout(() => setBackupSuccess(null), 15000);
+            loadData();
+          }}
+        />
+      )}
     </>
   );
 };
