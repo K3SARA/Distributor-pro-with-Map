@@ -297,6 +297,8 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
   // Head office (the SUPPLIER login): whole-database jobs, buying, manufacturing and the catalog.
   { prefix: '/api/database', roles: ['SUPPLIER'] },
   { prefix: '/api/backup', roles: ['SUPPLIER'] },
+  // A branch office wiping its own branch's data (the branch comes from the login).
+  { prefix: '/api/branch-data', roles: ['ADMIN', 'DISTRIBUTOR'] },
   { prefix: '/api/suppliers', roles: ['SUPPLIER'] },
   { prefix: '/api/purchase-orders', roles: ['SUPPLIER'] },
   { prefix: '/api/manufacturing', roles: ['SUPPLIER'] },

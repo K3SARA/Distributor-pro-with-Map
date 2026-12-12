@@ -1,10 +1,15 @@
 import type { Express, Request, Response } from 'express';
 import { prisma } from './prisma';
+import { currentDistributorId, runUnscoped } from './tenancy';
+import { verifyPassword } from './auth';
 
 /*
- * Selective data wipe (head office only: /api/database is SUPPLIER-only in auth.ts).
+ * Selective data wipe.
+ *   Head office (/api/database, SUPPLIER only): every branch or one chosen branch.
+ *   Branch office (/api/branch-data, ADMIN and DISTRIBUTOR): its own branch only, taken from the
+ *   login, and only after re-entering its password.
  *
- * Head office ticks what to remove, for every branch or for one branch:
+ * What can be ticked:
  *   SALES      bills, returns, payments and cheques, pre-orders, loading sheets, visits, lorry
  *              transfers. Kept shops' balances go back to zero (their bills are gone).
  *   CUSTOMERS  the shops themselves (needs SALES: bills belong to shops).
@@ -18,7 +23,8 @@ import { prisma } from './prisma';
  *              head-office purchase orders and manufacturing.
  * Always kept: branches (distributors), office and head-office logins, suppliers, settings.
  *
- * Every query below carries its own filter: the caller is head office, which runs unscoped.
+ * Every query below carries its own filter, so the work runs unscoped (the request scope's
+ * automatic filters would otherwise be merged into these hand-written ones).
  */
 
 export const WIPE_PARTS = ['CUSTOMERS', 'STOCK', 'REPS', 'LORRIES', 'SALES', 'ALL'] as const;
@@ -203,6 +209,47 @@ export function registerDataWipeRoutes(app: Express) {
     }
   });
 
+  // ---------- Branch office: its own branch only
+  const ownBranch = (res: Response): string | null => {
+    const dist = currentDistributorId();
+    if (!dist) { res.status(403).json({ error: 'Head office wipes data from the supplier portal.' }); return null; }
+    return dist;
+  };
+
+  app.get('/api/branch-data/wipe-preview', async (_req: Request, res: Response) => {
+    try {
+      const dist = ownBranch(res);
+      if (!dist) return;
+      res.json(await runUnscoped(() => preview(dist)));
+    } catch (err: any) {
+      console.error('[Wipe Preview Error]', err);
+      res.status(500).json({ error: 'Could not count the data.' });
+    }
+  });
+
+  app.post('/api/branch-data/wipe', async (req: Request, res: Response) => {
+    try {
+      const dist = ownBranch(res);
+      if (!dist) return;
+      const parts = resolveParts(req.body?.parts);
+      if (!parts.size) return res.status(400).json({ error: 'Tick at least one thing to remove.' });
+      if (String(req.body?.confirm || '').trim() !== CONFIRM_WORD) {
+        return res.status(400).json({ error: `Type ${CONFIRM_WORD} to confirm.` });
+      }
+      const me = await runUnscoped(() => prisma.user.findUnique({ where: { id: req.authUser!.id }, select: { password: true } }));
+      if (!me || !verifyPassword(String(req.body?.password || ''), me.password)) {
+        return res.status(403).json({ error: 'Wrong password. Nothing was removed.' });
+      }
+      const removed = await runUnscoped(() => wipe(dist, parts));
+      console.log(`[Data Wipe] by ${req.authUser?.username || '?'} (branch office) | branch ${dist} | ${[...parts].join(', ')}`);
+      res.json({ success: true, parts: [...parts], removed });
+    } catch (err: any) {
+      console.error('[Data Wipe Error]', err);
+      res.status(500).json({ error: 'The wipe failed and nothing was removed: ' + (err?.message || 'unknown error') });
+    }
+  });
+
+  // ---------- Head office
   app.post('/api/database/wipe', async (req: Request, res: Response) => {
     try {
       const dist = await branchOf(req, res);

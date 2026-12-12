@@ -16,6 +16,11 @@ const CHOICES: { id: WipePart; title: string; removes: string; keeps: string }[]
 
 const n = (v: number) => v.toLocaleString();
 
+/** For a branch office: drop the parts of a description that only apply to head office. */
+const branchText = (t: string) => t
+  .replace(' For all branches also the product catalog, purchase orders and manufacturing.', '')
+  .replace(' (branch, lorry and, for all branches, the head-office warehouse)', ' (your branch and your lorries)');
+
 function countLine(id: WipePart, p: WipePreview | null, allBranches: boolean): string {
   if (!p) return '';
   switch (id) {
@@ -38,10 +43,13 @@ const REMOVED_LABELS: Record<string, string> = {
 };
 
 /**
- * Head office: wipe chosen data, for every branch or one branch. Each kind of data has its own
- * tick; ticking Customers also ticks Sales & Bills (bills belong to shops), All ticks everything.
+ * Wipe chosen data. Head office: every branch or one branch. Branch office (mode "branch"): its own
+ * branch only, with its password. Each kind of data has its own tick; ticking Customers also ticks
+ * Sales & Bills (bills belong to shops), All ticks everything.
  */
-export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: string) => void }> = ({ onClose, onDone }) => {
+export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: string) => void; mode?: 'headOffice' | 'branch' }> = ({ onClose, onDone, mode = 'headOffice' }) => {
+  const isBranch = mode === 'branch';
+  const [password, setPassword] = useState('');
   const [branches, setBranches] = useState<Distributor[]>([]);
   const [branch, setBranch] = useState<string>('ALL');
   const [ticked, setTicked] = useState<Set<WipePart>>(new Set());
@@ -50,11 +58,13 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { DistributorService.list().then(r => setBranches(r.distributors || [])).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!isBranch) DistributorService.list().then(r => setBranches(r.distributors || [])).catch(() => {});
+  }, [isBranch]);
   useEffect(() => {
     setPreview(null);
-    BackupService.wipePreview(branch).then(setPreview).catch(() => {});
-  }, [branch]);
+    (isBranch ? BackupService.branchWipePreview() : BackupService.wipePreview(branch)).then(setPreview).catch(() => {});
+  }, [branch, isBranch]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
     document.addEventListener('keydown', onKey);
@@ -83,17 +93,19 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
     });
   };
 
-  const allBranches = branch === 'ALL';
-  const branchName = allBranches ? 'every branch' : branches.find(b => b.id === branch)?.name || 'this branch';
+  const allBranches = !isBranch && branch === 'ALL';
+  const branchName = isBranch ? 'your branch' : allBranches ? 'every branch' : branches.find(b => b.id === branch)?.name || 'this branch';
   const chosen = CHOICES.filter(c => effective.has(c.id) && c.id !== 'ALL').map(c => c.title);
   const kept = CHOICES.filter(c => c.id !== 'ALL' && !effective.has(c.id as Choice)).map(c => c.title);
-  const ready = effective.size > 0 && confirm.trim() === 'DELETE' && !busy;
+  const ready = effective.size > 0 && confirm.trim() === 'DELETE' && (!isBranch || password.length > 0) && !busy;
 
   const run = async () => {
     setBusy(true);
     setError(null);
     try {
-      const res = await BackupService.wipe({ parts: [...ticked], distributorId: branch, confirm: confirm.trim() });
+      const res = isBranch
+        ? await BackupService.branchWipe({ parts: [...ticked], confirm: confirm.trim(), password })
+        : await BackupService.wipe({ parts: [...ticked], distributorId: branch, confirm: confirm.trim() });
       const removed = Object.entries(res.removed)
         .filter(([k, v]) => v > 0 && REMOVED_LABELS[k])
         .map(([k, v]) => `${n(v)} ${REMOVED_LABELS[k]}`);
@@ -118,17 +130,21 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
         <div className="px-6 py-4 overflow-y-auto space-y-4">
           <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>This cannot be undone. Download a full backup first (button above) so you can restore if needed.</span>
+            <span>
+              {isBranch
+                ? 'This cannot be undone, and only your branch\'s data is affected. If you may need it later, ask head office to download a backup first.'
+                : 'This cannot be undone. Download a full backup first (button above) so you can restore if needed.'}
+            </span>
           </div>
 
-          <label className="block">
+          {!isBranch && <label className="block">
             <span className="text-xs font-bold text-slate-700">Which branch</span>
             <select value={branch} onChange={e => setBranch(e.target.value)} disabled={busy}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
               <option value="ALL">All branches (whole system)</option>
               {branches.map(b => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
             </select>
-          </label>
+          </label>}
 
           <div className="space-y-2">
             {CHOICES.map(c => {
@@ -143,7 +159,7 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
                       <span className={`text-sm font-bold ${c.id === 'ALL' ? 'text-rose-700' : 'text-slate-900'}`}>{c.title}</span>
                       {lock && <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1"><Lock className="w-3 h-3" />{lock}</span>}
                     </div>
-                    <p className="text-xs text-slate-600 mt-0.5">{c.removes}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{isBranch ? branchText(c.removes) : c.removes}</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">{c.keeps}</p>
                     <p className="text-[11px] font-semibold text-slate-500 mt-1">{preview ? countLine(c.id, preview, allBranches) : 'Counting…'}</p>
                   </div>
@@ -170,6 +186,14 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
             <input value={confirm} onChange={e => setConfirm(e.target.value)} disabled={busy} autoComplete="off" placeholder="DELETE"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-mono" />
           </label>
+
+          {isBranch && (
+            <label className="block">
+              <span className="text-xs font-bold text-slate-700">Your login password</span>
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)} disabled={busy} autoComplete="current-password"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            </label>
+          )}
 
           {error && <p className="text-sm text-rose-600">{error}</p>}
         </div>

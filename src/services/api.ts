@@ -596,7 +596,12 @@ export const BackupService = {
     api.get<WipePreview>('/database/wipe-preview', { params: { distributorId } }).then(r => r.data),
   /** Head office: removes the ticked data. confirm must be the word DELETE. */
   wipe: (payload: { parts: WipePart[]; distributorId: string | 'ALL'; confirm: string }) =>
-    api.post<{ success: boolean; parts: WipePart[]; removed: Record<string, number> }>('/database/wipe', payload, { timeout: 130000 }).then(r => r.data)
+    api.post<{ success: boolean; parts: WipePart[]; removed: Record<string, number> }>('/database/wipe', payload, { timeout: 130000 }).then(r => r.data),
+  /** Branch office: the same counts for its own branch. */
+  branchWipePreview: () => api.get<WipePreview>('/branch-data/wipe-preview').then(r => r.data),
+  /** Branch office: removes the ticked data of its own branch. Needs DELETE and the user's password. */
+  branchWipe: (payload: { parts: WipePart[]; confirm: string; password: string }) =>
+    api.post<{ success: boolean; parts: WipePart[]; removed: Record<string, number> }>('/branch-data/wipe', payload, { timeout: 130000 }).then(r => r.data)
 };
 
 export type WipePart = 'CUSTOMERS' | 'STOCK' | 'REPS' | 'LORRIES' | 'SALES' | 'ALL';

@@ -22,14 +22,23 @@ import {
   Target,
   UserPlus
 } from 'lucide-react';
-import { LorryService, RouteService, SettingsService, AuthService } from '../services/api';
+import { LorryService, RouteService, SettingsService, AuthService, AUTH_STORAGE_KEY } from '../services/api';
+import { WipeDataModal } from '../components/WipeDataModal';
 import { Lorry, Route, SystemSettings, User } from '../types';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
 import { BRAND } from '../config/brand';
 import { SellingMethodToggle } from '../components/SellingMethodToggle';
 
+/** Role of the signed-in user (office screens only need it to show office-only parts). */
+function signedInRole(): string {
+  try { return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}').role || ''; } catch { return ''; }
+}
+
 export const Settings: React.FC = () => {
   const { currency, setCurrency } = useCurrency();
+  const canWipe = ['ADMIN', 'DISTRIBUTOR'].includes(signedInRole());
+  const [wipeOpen, setWipeOpen] = useState(false);
+  const [wipeDone, setWipeDone] = useState<string | null>(null);
   const [lorries, setLorries] = useState<Lorry[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [settings, setSettings] = useState<SystemSettings>({
@@ -939,7 +948,39 @@ export const Settings: React.FC = () => {
         </div>
       </form>
 
-      {/* SECTION 4: OFFLINE DATABASE ENGINE STATUS */}
+      {/* SECTION 4: WIPE THIS BRANCH'S DATA (branch office only) */}
+      {canWipe && (
+        <div className="bg-white border border-rose-200/80 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-800 text-sm block">Wipe Data</span>
+              <span className="text-xs text-slate-500">
+                Remove your branch's data: tick customers, stock, reps, lorries, sales &amp; bills, or all. Other branches and head office are not affected.
+              </span>
+              {wipeDone && <span className="block mt-2 text-xs font-semibold text-emerald-700">{wipeDone}</span>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWipeOpen(true)}
+            className="py-2 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition shrink-0 self-start sm:self-auto"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Wipe Data…
+          </button>
+        </div>
+      )}
+      {wipeOpen && (
+        <WipeDataModal
+          mode="branch"
+          onClose={() => setWipeOpen(false)}
+          onDone={summary => { setWipeOpen(false); setWipeDone(summary); loadData(); }}
+        />
+      )}
+
+      {/* SECTION 5: OFFLINE DATABASE ENGINE STATUS */}
       <div className="bg-slate-50 border border-slate-200/80 rounded-3xl p-5 sm:p-6 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
