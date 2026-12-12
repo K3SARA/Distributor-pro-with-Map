@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { LorryService, RouteService, SettingsService, AuthService, AUTH_STORAGE_KEY, BackupService } from '../services/api';
 import { WipeDataModal } from '../components/WipeDataModal';
+import { RestoreBranchModal } from '../components/RestoreBranchModal';
 import { Lorry, Route, SystemSettings, User } from '../types';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../context/CurrencyContext';
 import { BRAND } from '../config/brand';
@@ -33,11 +34,15 @@ import { SellingMethodToggle } from '../components/SellingMethodToggle';
 function signedInRole(): string {
   try { return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}').role || ''; } catch { return ''; }
 }
+function signedInBranchId(): string | null {
+  try { return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}').distributorId || null; } catch { return null; }
+}
 
 export const Settings: React.FC = () => {
   const { currency, setCurrency } = useCurrency();
   const canWipe = ['ADMIN', 'DISTRIBUTOR'].includes(signedInRole());
   const [wipeOpen, setWipeOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const [wipeDone, setWipeDone] = useState<string | null>(null);
   const [branchBackup, setBranchBackup] = useState<{ busy: boolean; message: string | null; error: boolean }>({ busy: false, message: null, error: false });
 
@@ -968,9 +973,9 @@ export const Settings: React.FC = () => {
               <Trash2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold text-slate-800 text-sm block">Branch Data: Backup &amp; Wipe</span>
+              <span className="font-bold text-slate-800 text-sm block">Branch Data: Backup, Restore &amp; Wipe</span>
               <span className="text-xs text-slate-500">
-                Download a backup of your branch's records (shops, bills, payments, stock, lorries, staff). Wipe removes the data you tick: customers, stock, reps, lorries, sales &amp; bills, or all. Other branches and head office are not affected.
+                Download a backup of your branch's records (shops, bills, payments, stock, lorries, staff), or restore one to put the branch back to that point. Wipe removes the data you tick: customers, stock, reps, lorries, sales &amp; bills, or all. Other branches and head office are not affected.
               </span>
               {branchBackup.message && <span className={`block mt-2 text-xs font-semibold ${branchBackup.error ? 'text-rose-700' : 'text-emerald-700'}`}>{branchBackup.message}</span>}
               {wipeDone && <span className="block mt-2 text-xs font-semibold text-emerald-700">{wipeDone}</span>}
@@ -987,6 +992,13 @@ export const Settings: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => setRestoreOpen(true)}
+            className="py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
+          >
+            <Upload className="w-3.5 h-3.5 text-blue-600" /> Restore…
+          </button>
+          <button
+            type="button"
             onClick={() => setWipeOpen(true)}
             className="py-2 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition shrink-0 self-start sm:self-auto"
           >
@@ -994,6 +1006,13 @@ export const Settings: React.FC = () => {
           </button>
           </div>
         </div>
+      )}
+      {restoreOpen && (
+        <RestoreBranchModal
+          myBranchId={signedInBranchId()}
+          onClose={() => setRestoreOpen(false)}
+          onDone={summary => { setRestoreOpen(false); setWipeDone(summary); loadData(); }}
+        />
       )}
       {wipeOpen && (
         <WipeDataModal

@@ -604,6 +604,11 @@ export const BackupService = {
       document.body.removeChild(a);
       return response.data as { counts: Record<string, number>; branch: { name?: string; code?: string } };
     }),
+  /** Branch office: puts its branch back to one of its own backup files (replaces current data). */
+  restoreBranchData: (payload: { file: unknown; confirm: string; password: string }) =>
+    api.post<{ success: boolean; restored: Record<string, number>; needPassword: string[]; skippedLogins: string[]; exportedAt: string | null }>(
+      '/branch-data/restore', payload, { timeout: 200000 }
+    ).then(r => r.data),
   importData: (payload: any) =>
     api.post<{ success: boolean; message: string; importedCounts: Record<string, number> }>('/backup/import', payload).then(r => r.data),
   /** Head office: how many records each wipe choice would remove (one branch, or every branch). */

@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { currentDistributorId, runUnscoped } from './tenancy';
 import { verifyPassword } from './auth';
@@ -28,7 +29,7 @@ import { verifyPassword } from './auth';
  */
 
 export const WIPE_PARTS = ['CUSTOMERS', 'STOCK', 'REPS', 'LORRIES', 'SALES', 'ALL'] as const;
-type Part = typeof WIPE_PARTS[number];
+export type Part = typeof WIPE_PARTS[number];
 const CONFIRM_WORD = 'DELETE';
 
 /** What a selection really removes, with the parts it needs. */
@@ -80,12 +81,20 @@ async function preview(dist: string | null) {
   };
 }
 
-async function wipe(dist: string | null, parts: Set<Part>) {
+export type WipeOptions = {
+  /** Leave the branch's orders to head office and its dispatches alone (they are shared records). */
+  keepBranchOrders?: boolean;
+};
+
+/**
+ * Removes the chosen parts inside the caller's transaction and returns what was removed.
+ * Used by the wipe below and by the branch restore (./branchBackup.ts).
+ */
+export async function wipeInTx(tx: Prisma.TransactionClient, dist: string | null, parts: Set<Part>, opts: WipeOptions = {}) {
   const f = filters(dist);
   const done: Record<string, number> = {};
   const note = (key: string, r: { count: number }) => { done[key] = (done[key] || 0) + r.count; };
-
-  await prisma.$transaction(async (tx) => {
+  {
     // ---- Sales & bills (first: everything else hangs off bills and payments)
     if (parts.has('SALES')) {
       note('paymentLinks', await tx.billPaymentAllocation.deleteMany({ where: dist ? { payment: { customer: f.own } } : {} }));
@@ -165,10 +174,12 @@ async function wipe(dist: string | null, parts: Set<Part>) {
       note('incentives', await tx.incentiveScheme.deleteMany({ where: f.own }));
       note('staff', await tx.employee.deleteMany({ where: f.own })); // attendance, advances, payroll go with them
       note('bankAccounts', await tx.bankAccount.deleteMany({ where: f.own })); // their transactions go with them
-      await tx.distributorPOItem.deleteMany({ where: dist ? { po: f.own } : {} });
-      note('branchOrders', await tx.distributorPO.deleteMany({ where: f.own }));
-      await tx.stockDispatchItem.deleteMany({ where: dist ? { dispatch: f.own } : {} });
-      note('dispatches', await tx.stockDispatch.deleteMany({ where: f.own }));
+      if (!opts.keepBranchOrders) {
+        await tx.distributorPOItem.deleteMany({ where: dist ? { po: f.own } : {} });
+        note('branchOrders', await tx.distributorPO.deleteMany({ where: f.own }));
+        await tx.stockDispatchItem.deleteMany({ where: dist ? { dispatch: f.own } : {} });
+        note('dispatches', await tx.stockDispatch.deleteMany({ where: f.own }));
+      }
       await tx.lorry.updateMany({ where: f.own, data: { routeId: null } });
       note('routes', await tx.route.deleteMany({ where: f.own }));
       if (!dist) {
@@ -184,9 +195,12 @@ async function wipe(dist: string | null, parts: Set<Part>) {
         note('products', await tx.product.deleteMany({}));
       }
     }
-  }, { timeout: 120_000, maxWait: 20_000 });
-
+  }
   return done;
+}
+
+async function wipe(dist: string | null, parts: Set<Part>) {
+  return prisma.$transaction(tx => wipeInTx(tx, dist, parts), { timeout: 120_000, maxWait: 20_000 });
 }
 
 export function registerDataWipeRoutes(app: Express) {
