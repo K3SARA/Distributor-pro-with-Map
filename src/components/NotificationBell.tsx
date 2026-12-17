@@ -70,7 +70,7 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
       >
         <Bell className="w-[18px] h-[18px] text-slate-700" />
         {total > 0 && (
-          <span className={`absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold text-white flex items-center justify-center ring-2 ring-[#f2f3f7] ${urgent ? 'bg-red-600' : 'bg-amber-500'}`}>
+          <span className={`absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-xs font-bold text-white flex items-center justify-center ring-2 ring-[#f2f3f7] ${urgent ? 'bg-red-600' : 'bg-amber-500'}`}>
             {total > 99 ? '99+' : total}
           </span>
         )}
@@ -99,7 +99,7 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
                 className={`flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold border-b-2 -mb-px transition ${tab === id ? 'border-blue-600 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
               >
                 {label}
-                <span className={`px-1.5 rounded-full text-[10px] ${tab === id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{n}</span>
+                <span className={`px-1.5 rounded-full text-xs ${tab === id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{n}</span>
               </button>
             ))}
           </div>
@@ -118,12 +118,12 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[13px] font-semibold text-slate-900 truncate">{o.shop}</p>
-                          {o.needsLorry && <span className="shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold bg-amber-50 text-amber-800 border-amber-200">No lorry</span>}
+                          {o.needsLorry && <span className="shrink-0 px-1.5 py-0.5 rounded-md border text-xs font-semibold bg-amber-50 text-amber-800 border-amber-200">No lorry</span>}
                         </div>
                         <p className="text-[11.5px] text-slate-500 mt-0.5">
                           <span className="font-semibold text-slate-800">{formatMoney(o.total)}</span> · {o.units} units · {o.number}
                         </p>
-                        <p className="text-[11px] text-slate-400 truncate">{[o.route, new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}</p>
+                        <p className="text-xs text-slate-400 truncate">{[o.route, new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}</p>
                       </div>
                     </button>
                   </li>
@@ -144,14 +144,14 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-[13px] font-semibold text-slate-900 truncate">{c.name}</p>
-                            <span className={`shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${s.className}`}>{s.label(c)}</span>
+                            <span className={`shrink-0 px-1.5 py-0.5 rounded-md border text-xs font-semibold ${s.className}`}>{s.label(c)}</span>
                           </div>
                           <p className="text-[11.5px] text-slate-500 mt-0.5">
                             Owes <span className="font-semibold text-slate-800">{formatMoney(c.balance)}</span>
                             {c.unpaidBills > 0 && <> · {c.unpaidBills} unpaid bill{c.unpaidBills === 1 ? '' : 's'}, oldest {c.oldestDays}d</>}
                             {c.overLimit && c.status !== 'OVER_LIMIT' && <> · over limit</>}
                           </p>
-                          {(c.route || c.phone) && <p className="text-[11px] text-slate-400 truncate">{[c.route, c.phone].filter(Boolean).join(' · ')}</p>}
+                          {(c.route || c.phone) && <p className="text-xs text-slate-400 truncate">{[c.route, c.phone].filter(Boolean).join(' · ')}</p>}
                         </div>
                       </button>
                     </li>
@@ -170,9 +170,9 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
                       <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0"><Package className="w-3.5 h-3.5 text-slate-600" /></div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-slate-900 truncate">{p.name}</p>
-                        <p className="text-[11px] text-slate-400">{p.sku} · minimum {p.minimum}</p>
+                        <p className="text-xs text-slate-400">{p.sku} · minimum {p.minimum}</p>
                       </div>
-                      <span className={`shrink-0 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${p.stock <= 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                      <span className={`shrink-0 px-1.5 py-0.5 rounded-md border text-xs font-semibold ${p.stock <= 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
                         {p.stock <= 0 ? 'Out of stock' : `${p.stock} left`}
                       </span>
                     </button>
@@ -192,7 +192,7 @@ export const NotificationBell: React.FC<{ onOpenInventory?: () => void; onOpenCu
             </button>
           )}
           {data && tab === 'due' && (
-            <p className="px-4 pb-2.5 -mt-1 text-center text-[10.5px] text-slate-400">Credit terms: {data.creditDays} days. "Due soon" means within 3 days.</p>
+            <p className="px-4 pb-2.5 -mt-1 text-center text-xs text-slate-400">Credit terms: {data.creditDays} days. "Due soon" means within 3 days.</p>
           )}
         </div>
       )}

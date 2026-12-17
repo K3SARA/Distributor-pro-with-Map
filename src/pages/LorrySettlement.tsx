@@ -211,15 +211,15 @@ export const LorrySettlement: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <RotateCcw className="w-4 h-4" />
-            <span>Step 4: End-of-Day Reconciliation</span>
+            <span>Step 4</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            Lorry Day-End Settlement
+            Day Settlement
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Compare morning loaded items against sales bills. Unsold items return to Central Warehouse.
+            When a lorry comes back: count what is left, check the cash, and put unsold stock back in the warehouse.
           </p>
         </div>
       </div>
@@ -271,7 +271,7 @@ export const LorrySettlement: React.FC = () => {
           {/* Quick Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
             <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 block">
                 Morning Loaded
               </span>
               <span className="text-lg sm:text-2xl font-bold text-slate-900 mt-1 block font-mono">
@@ -281,7 +281,7 @@ export const LorrySettlement: React.FC = () => {
             </div>
 
             <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 block">
                 Total Sold (Bills)
               </span>
               <span className="text-lg sm:text-2xl font-bold text-emerald-600 mt-1 block font-mono">
@@ -293,7 +293,7 @@ export const LorrySettlement: React.FC = () => {
             </div>
 
             <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 block">
                 Net Expected Cash
               </span>
               <span className="text-lg sm:text-2xl font-bold text-blue-600 mt-1 block font-mono">
@@ -307,7 +307,7 @@ export const LorrySettlement: React.FC = () => {
             </div>
 
             <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 block">
                 Stock Discrepancy
               </span>
               <span
@@ -325,7 +325,7 @@ export const LorrySettlement: React.FC = () => {
           {/* Stock Reconciliation Table */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs p-4 sm:p-6 space-y-3 sm:space-y-4">
             <div className="border-b border-slate-100 pb-3">
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 uppercase tracking-wider">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
                 Item Reconciliation & Unsold Return
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -336,7 +336,7 @@ export const LorrySettlement: React.FC = () => {
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left text-sm min-w-[620px]">
                 <thead>
-                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500">
                     <th className="py-3 px-3.5">Product Name</th>
                     <th className="py-3 px-3.5 text-center">Loaded</th>
                     <th className="py-3 px-3.5 text-center">Paid Sold</th>
@@ -403,7 +403,7 @@ export const LorrySettlement: React.FC = () => {
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs p-4 sm:p-6 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   <TrendingDown className="w-4 h-4 text-rose-600" />
                   Route Running Expenses & Fuel Slips
                 </h3>
@@ -427,7 +427,7 @@ export const LorrySettlement: React.FC = () => {
                   <div key={exp.id} className="p-3 bg-slate-50/60 flex items-center justify-between">
                     <div>
                       <span className="font-semibold text-slate-800 block">{exp.title}</span>
-                      <span className="text-[11px] text-slate-400 font-mono">
+                      <span className="text-xs text-slate-400 font-mono">
                         {exp.expenseNumber} {exp.referenceNumber ? `• Ref #${exp.referenceNumber}` : ''}
                       </span>
                     </div>
@@ -453,13 +453,13 @@ export const LorrySettlement: React.FC = () => {
 
           {/* Cash Handover & Closing Remarks */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-            <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h3 className="text-xs sm:text-sm font-bold text-slate-900">
               Cash Handover & Audit Confirmation
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 sm:gap-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Billed Cash Sales
                 </label>
                 <div className="px-3.5 py-2.5 bg-slate-100 rounded-xl font-mono font-bold text-slate-800 text-sm">
@@ -468,7 +468,7 @@ export const LorrySettlement: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5 text-rose-600">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5 text-rose-600">
                   Less: Route Expenses
                 </label>
                 <div className="px-3.5 py-2.5 bg-rose-50 border border-rose-200/60 rounded-xl font-mono font-bold text-rose-700 text-sm">
@@ -477,7 +477,7 @@ export const LorrySettlement: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5 text-blue-600">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5 text-blue-600">
                   Net Expected Handover
                 </label>
                 <div className="px-3.5 py-2.5 bg-blue-50 border border-blue-200/60 rounded-xl font-mono font-bold text-blue-700 text-sm">
@@ -486,7 +486,7 @@ export const LorrySettlement: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Driver Handover Cash *
                 </label>
                 <input

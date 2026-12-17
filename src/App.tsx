@@ -5,7 +5,8 @@ import {
   Truck,
   Receipt,
   RotateCcw,
-  MapPin
+  MapPin,
+  Bot
 } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { Login } from './pages/Login';
@@ -132,12 +133,15 @@ export const AppContent: React.FC = () => {
     { id: 'fleet-map', label: 'Map', icon: MapPin },
     { id: 'lorry-loading', label: 'Load', icon: Truck },
     { id: 'bill-entry', label: 'Bills', icon: Receipt },
+    { id: 'ask', label: 'Ask', icon: Bot },
     { id: 'menu', label: 'Menu', icon: Menu }
   ];
 
   const handleBottomNavClick = (id: string) => {
     if (id === 'menu') {
       setIsMobileDrawerOpen(true);
+    } else if (id === 'ask') {
+      window.dispatchEvent(new Event('open-assistant'));
     } else {
       setCurrentTab(id);
     }
@@ -177,16 +181,13 @@ export const AppContent: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-[#0E5530] border border-emerald-200/60 font-mono">
-              {CURRENCIES[currency]?.symbol || 'Rs.'}
-            </span>
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" title="Fleet Active" />
-          </div>
+          {currentUser.distributor?.name && (
+            <span className="text-xs font-semibold text-slate-500 truncate max-w-[40%]">{currentUser.distributor.name}</span>
+          )}
         </header>
 
         {/* Dynamic Page Views with bottom padding for mobile bar */}
-        <div className={`flex-1 ${currentTab === 'fleet-map' ? 'h-full overflow-hidden flex flex-col' : 'overflow-y-auto'} pb-16 md:pb-0`}>
+        <div className={`flex-1 ${currentTab === 'fleet-map' ? 'h-full overflow-hidden flex flex-col' : 'overflow-y-auto'} pb-16 md:pb-20`}>
           <Suspense fallback={<PageLoading />}>
           {currentTab === 'dashboard' && (
             <Dashboard
@@ -279,14 +280,14 @@ export const AppContent: React.FC = () => {
               <button
                 key={item.id}
                 onClick={() => handleBottomNavClick(item.id)}
-                className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-150 min-w-[56px] ${
+                className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all duration-150 min-w-[52px] ${
                   isActive
                     ? 'text-[#0E5530] font-bold'
                     : 'text-slate-500 hover:text-slate-900 font-medium'
                 }`}
               >
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                <span className="text-[11px] font-semibold mt-0.5 tracking-tight">{item.label}</span>
+                <span className="text-xs font-semibold mt-0.5 tracking-tight">{item.label}</span>
               </button>
             );
           })}
@@ -300,7 +301,7 @@ export const AppContent: React.FC = () => {
       />
 
       <Suspense fallback={null}>
-        <ChatAssistant />
+        <ChatAssistant hideButtonOnPhone />
       </Suspense>
     </div>
   );

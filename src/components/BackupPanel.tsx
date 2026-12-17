@@ -69,7 +69,7 @@ export const BackupPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged })
               Export live sales and inventory data from Railway PostgreSQL and restore it into your offline desktop software (.exe).
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 self-start sm:self-auto font-mono">
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 self-start sm:self-auto font-mono">
             Zero-Loss Migration Bridge
           </span>
         </div>
@@ -142,7 +142,7 @@ export const BackupPanel: React.FC<{ onChanged?: () => void }> = ({ onChanged })
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <span className="text-xs font-bold text-slate-800 block">Wipe Data</span>
-            <span className="text-[11px] text-slate-400">Remove real or demo data. Tick what goes: customers, stock, reps, lorries, sales &amp; bills, or all. For every branch or one branch.</span>
+            <span className="text-xs text-slate-400">Remove real or demo data. Tick what goes: customers, stock, reps, lorries, sales &amp; bills, or all. For every branch or one branch.</span>
           </div>
           <button
             type="button"

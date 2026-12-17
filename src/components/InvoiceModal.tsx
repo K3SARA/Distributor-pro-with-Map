@@ -716,7 +716,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                                 ? 'bg-rose-100 text-rose-800 border border-rose-200/80'
                                 : 'bg-emerald-100 text-emerald-800 border border-emerald-200/80'
                             }`}>
-                              {ret.returnType === 'DAMAGE' ? '💥 Damaged / Expired' : '✨ Good Resellable'}
+                              {ret.returnType === 'DAMAGE' ? 'Damaged / Expired' : 'Good Resellable'}
                             </span>
                           </td>
                           <td className="p-2">

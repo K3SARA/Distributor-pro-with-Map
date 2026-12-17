@@ -85,9 +85,9 @@ export const StatTiles: React.FC<{ tiles: { k: string; v: string; s: string }[] 
   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
     {tiles.map(t => (
       <div key={t.k} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t.k}</p>
+        <p className="text-xs font-semibold tracking-wide text-slate-500">{t.k}</p>
         <p className="text-xl font-bold text-slate-900 mt-1 tabular-nums">{t.v}</p>
-        <p className="text-[11px] text-slate-400 mt-0.5">{t.s}</p>
+        <p className="text-xs text-slate-400 mt-0.5">{t.s}</p>
       </div>
     ))}
   </div>

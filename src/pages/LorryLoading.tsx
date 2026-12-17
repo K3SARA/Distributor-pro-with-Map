@@ -113,7 +113,7 @@ const SearchableProductSelect: React.FC<{
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search item name..."
-                className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-[#94a3b8] focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               {search && (
                 <button
@@ -566,15 +566,15 @@ export const LorryLoading: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <Boxes className="w-4 h-4" />
-            <span>Step 2: Morning Dispatch Workflow</span>
+            <span>Step 2</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Morning Lorry Loading
+            Morning Lorry Load
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Transfer bulk items from Central Warehouse into the 3 route lorries before daily departure.
+            Move stock from your branch warehouse onto each lorry before it leaves.
           </p>
         </div>
 
@@ -659,7 +659,7 @@ export const LorryLoading: React.FC = () => {
                   </div>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isSelected
+                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${isSelected
                       ? 'bg-white/20 text-white'
                       : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                     }`}
@@ -804,7 +804,7 @@ export const LorryLoading: React.FC = () => {
                       ? `Search warehouse stock by name or SKU to quickly add... (${availableWarehouseProducts.length} available)`
                       : `Search lorry stock by name or SKU to quickly unload... (${availableLorryProducts.length} items on lorry)`
                   }
-                  className={`w-full pl-10 pr-9 py-2 bg-white rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 shadow-2xs border ${
+                  className={`w-full pl-10 pr-9 py-2 bg-white rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder-[#94a3b8] focus:outline-none focus:ring-2 shadow-2xs border ${
                     operationMode === 'LOAD' ? 'border-blue-200/90 focus:ring-blue-500' : 'border-amber-200/90 focus:ring-amber-500'
                   }`}
                 />
@@ -868,7 +868,7 @@ export const LorryLoading: React.FC = () => {
                               {prod.name}
                             </span>
                             {isAlreadyAdded && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded shrink-0">
                                 In Sheet
                               </span>
                             )}
@@ -912,7 +912,7 @@ export const LorryLoading: React.FC = () => {
                   >
                     {/* Ultra Neat and Clean In-Stock Product Dropdown */}
                     <div className="flex-1 w-full">
-                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                      <label className="text-xs font-bold text-slate-500 block mb-1.5">
                         {operationMode === 'LOAD' ? 'Product (In-Stock Only)' : 'Product (On Lorry Only)'}
                       </label>
                       <SearchableProductSelect
@@ -926,7 +926,7 @@ export const LorryLoading: React.FC = () => {
 
                     {/* Quantity to Load / Unload (Paid) */}
                     <div className="w-full sm:w-28">
-                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                      <label className="text-xs font-bold text-slate-500 block mb-1.5">
                         {operationMode === 'LOAD' ? 'Paid Qty' : 'Unload Paid'}
                       </label>
                       <input
@@ -944,7 +944,7 @@ export const LorryLoading: React.FC = () => {
 
                     {/* Free Issue to Load / Unload */}
                     <div className="w-full sm:w-28">
-                      <label className="text-xs font-bold text-emerald-700 uppercase tracking-wider block mb-1.5">
+                      <label className="text-xs font-bold text-emerald-700 block mb-1.5">
                         {operationMode === 'LOAD' ? '+Free Qty' : 'Unload Free'}
                       </label>
                       <input
@@ -973,7 +973,7 @@ export const LorryLoading: React.FC = () => {
                             {operationMode === 'LOAD' ? `Paid: ${selectedProd.currentStock}` : `Lorry: ${lorryStock?.quantity || 0}`}
                           </span>
                           <span
-                            className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono mt-0.5"
+                            className="text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono mt-0.5"
                           >
                             {operationMode === 'LOAD' ? `Free: ${selectedProd.freeStock || 0}` : `Free: ${lorryStock?.freeQuantity || 0}`}
                           </span>
@@ -1014,7 +1014,7 @@ export const LorryLoading: React.FC = () => {
             <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-6">
                 <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     {operationMode === 'LOAD' ? 'Total Units to Load' : 'Total Units to Unload'}
                   </span>
                   <span className={`text-xl font-bold font-mono ${
@@ -1024,7 +1024,7 @@ export const LorryLoading: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Estimated Stock Value
                   </span>
                   <span className={`text-xl font-bold font-mono ${
@@ -1079,12 +1079,12 @@ export const LorryLoading: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-slate-900">
                   Today's Active Loading
                 </h3>
               </div>
               {activeLoading && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-blue-700 border border-blue-200/60">
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/60">
                   {activeLoading.status}
                 </span>
               )}
@@ -1128,7 +1128,7 @@ export const LorryLoading: React.FC = () => {
 
                   {/* All 3 Lorries Units Breakdown */}
                   <div className="pt-2 border-t border-slate-200/70 mt-1 space-y-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-400 block">
                       All 3 Lorries Loaded Units:
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -1140,13 +1140,13 @@ export const LorryLoading: React.FC = () => {
                         return (
                           <div
                             key={l.id}
-                            className={`p-1.5 rounded-lg text-center border text-[11px] ${
+                            className={`p-1.5 rounded-lg text-center border text-xs ${
                               isCurrent
                                 ? 'bg-blue-100/70 border-blue-300 font-bold text-blue-900 shadow-2xs'
                                 : 'bg-white border-slate-200/70 text-slate-700'
                             }`}
                           >
-                            <span className="font-mono text-[9px] block text-slate-400 truncate">{l.vehicleNumber}</span>
+                            <span className="font-mono text-xs block text-slate-400 truncate">{l.vehicleNumber}</span>
                             <span className="font-mono font-bold">{count} u</span>
                           </div>
                         );
@@ -1156,7 +1156,7 @@ export const LorryLoading: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-400 block">
                     Loaded Items Breakdown:
                   </span>
                   {activeLoading.items.map((item) => (
@@ -1167,7 +1167,7 @@ export const LorryLoading: React.FC = () => {
                       <span className="font-medium text-slate-800 truncate max-w-[130px]">
                         {item.product.name}
                       </span>
-                      <div className="flex items-center gap-2 text-[11px] font-mono">
+                      <div className="flex items-center gap-2 text-xs font-mono">
                         <span className="text-slate-500">{item.loadedQty} loaded</span>
                         <span className="text-emerald-600 font-bold">({item.soldQty} sold)</span>
                       </div>
@@ -1180,7 +1180,7 @@ export const LorryLoading: React.FC = () => {
                 <Boxes className="w-8 h-8 mx-auto text-slate-300" />
                 <div>
                   <p className="font-medium text-slate-700">No active loading sheet for this lorry today.</p>
-                  <p className="text-[11px] text-slate-400">Fill items above to dispatch this lorry.</p>
+                  <p className="text-xs text-slate-400">Fill items above to dispatch this lorry.</p>
                 </div>
                 
                 {/* Total across 3 lorries even if current lorry is empty */}
@@ -1204,8 +1204,8 @@ export const LorryLoading: React.FC = () => {
                       const lFloating = l.lorryStocks?.reduce((sum, s) => sum + s.quantity, 0) || 0;
                       const count = lLoaded > 0 ? lLoaded : lFloating;
                       return (
-                        <div key={l.id} className="bg-white p-1.5 rounded-lg border border-slate-200/70 text-center text-[11px]">
-                          <span className="font-mono text-[9px] text-slate-400 block truncate">{l.vehicleNumber}</span>
+                        <div key={l.id} className="bg-white p-1.5 rounded-lg border border-slate-200/70 text-center text-xs">
+                          <span className="font-mono text-xs text-slate-400 block truncate">{l.vehicleNumber}</span>
                           <span className="font-mono font-bold text-slate-800">{count} u</span>
                         </div>
                       );
@@ -1219,7 +1219,7 @@ export const LorryLoading: React.FC = () => {
           {/* Current Floating Inventory on Lorry */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-2">
                 <Truck className="w-4 h-4 text-emerald-600" />
                 Floating Inventory Inside Lorry
               </h3>
@@ -1227,7 +1227,7 @@ export const LorryLoading: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleUnloadAllLorryStock}
-                  className="text-[11px] font-bold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100/90 px-2.5 py-1 rounded-xl border border-amber-200/80 flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-2xs"
+                  className="text-xs font-bold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100/90 px-2.5 py-1 rounded-xl border border-amber-200/80 flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-2xs"
                   title="Unload all floating items from this lorry back to warehouse"
                 >
                   <ArrowDownToLine className="w-3 h-3 text-amber-600" />
@@ -1247,7 +1247,7 @@ export const LorryLoading: React.FC = () => {
                     >
                       <div className="min-w-0 pr-2">
                         <span className="font-semibold text-slate-800 block truncate">{stock.product.name}</span>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
+                        <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
                           <span className="font-mono">{stock.product.sku}</span>
                           {(stock.freeQuantity || 0) > 0 && (
                             <span className="font-mono font-medium text-emerald-700 bg-emerald-50 px-1 rounded border border-emerald-200/60">
@@ -1263,7 +1263,7 @@ export const LorryLoading: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleQuickUnloadItem(stock.productId)}
-                          className="px-2 py-1 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 rounded-lg transition-all active:scale-95 cursor-pointer flex items-center gap-1"
+                          className="px-2 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 rounded-lg transition-all active:scale-95 cursor-pointer flex items-center gap-1"
                           title="Unload this product into warehouse"
                         >
                           <ArrowDownToLine className="w-3 h-3 text-amber-600" />

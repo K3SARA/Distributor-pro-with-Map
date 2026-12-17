@@ -51,8 +51,17 @@ const Chip: React.FC<{ label: string; onClick: () => void; disabled?: boolean }>
   </button>
 );
 
-export const ChatAssistant: React.FC<{ headOffice?: boolean }> = ({ headOffice }) => {
+/** Other parts of the app (the phone bottom bar) open the assistant with this event. */
+export const OPEN_ASSISTANT_EVENT = 'open-assistant';
+
+export const ChatAssistant: React.FC<{ headOffice?: boolean; hideButtonOnPhone?: boolean }> = ({ headOffice, hideButtonOnPhone }) => {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
+  }, []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,8 +104,8 @@ export const ChatAssistant: React.FC<{ headOffice?: boolean }> = ({ headOffice }
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-20 lg:bottom-6 z-[1200] flex items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-slate-900 text-white shadow-xl hover:bg-slate-800 transition"
-          title="Ask about your data"
+          className={`fixed right-4 bottom-20 lg:bottom-6 z-[1200] ${hideButtonOnPhone ? 'hidden md:flex' : 'flex'} items-center gap-2 pl-3.5 pr-4 py-3 rounded-full bg-slate-900 text-white shadow-xl hover:bg-slate-800 transition`}
+          title="Ask a question about your sales, shops or stock"
         >
           <Bot className="w-5 h-5" />
           <span className="text-sm font-semibold">Ask</span>
@@ -110,7 +119,7 @@ export const ChatAssistant: React.FC<{ headOffice?: boolean }> = ({ headOffice }
               <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center"><Bot className="w-4 h-4" /></div>
               <div>
                 <p className="text-sm font-bold text-slate-900 leading-tight">Data assistant</p>
-                <p className="text-[11px] text-slate-500 leading-tight">Instant answers from your live data</p>
+                <p className="text-xs text-slate-500 leading-tight">Instant answers from your live data</p>
               </div>
             </div>
             <div className="flex items-center gap-1">

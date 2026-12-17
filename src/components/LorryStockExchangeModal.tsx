@@ -294,7 +294,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
             p { margin: 3px 0; color: #475569; }
             table { width: 100%; border-collapse: collapse; margin-top: 14px; }
             th, td { border-bottom: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; }
-            th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
+            th { background: #f1f5f9; font-size: 11px; text-transform:; }
             .num { text-align: right; font-family: monospace; }
           </style>
         </head>
@@ -435,7 +435,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div>
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-200/80 text-emerald-800">
+                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-200/80 text-emerald-800">
                   {successResult.transferNumber}
                 </span>
                 <h3 className="text-base font-extrabold text-slate-900 mt-2">
@@ -471,7 +471,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
             /* ======================================================== */
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-slate-700">
                   Recent Lorry Stock Transfers
                 </h3>
                 <button
@@ -489,7 +489,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                 <div className="p-8 bg-slate-50 border border-dashed border-slate-200 rounded-2xl text-center space-y-1">
                   <FileText className="w-8 h-8 text-slate-300 mx-auto" />
                   <p className="text-xs font-bold text-slate-700">No transfer history found</p>
-                  <p className="text-[11px] text-slate-400">Transfers between lorries will appear here for audit.</p>
+                  <p className="text-xs text-slate-400">Transfers between lorries will appear here for audit.</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -514,7 +514,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                           </span>
                         </div>
 
-                        <span className="text-[11px] font-bold text-slate-700">
+                        <span className="text-xs font-bold text-slate-700">
                           {tr.items.length} Items Moved
                         </span>
                       </div>
@@ -527,14 +527,14 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                         </div>
 
                         {tr.notes && (
-                          <span className="text-[11px] text-slate-500 italic truncate max-w-xs">
+                          <span className="text-xs text-slate-500 italic truncate max-w-xs">
                             "{tr.notes}"
                           </span>
                         )}
                       </div>
 
                       {/* Items details */}
-                      <div className="bg-slate-50 p-2 rounded-xl text-[11px] space-y-1">
+                      <div className="bg-slate-50 p-2 rounded-xl text-xs space-y-1">
                         {tr.items.map((item, idx) => (
                           <div key={idx} className="flex items-center justify-between text-slate-700">
                             <span>
@@ -562,7 +562,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                 {/* Source Lorry Card */}
                 <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
+                    <span className="text-xs font-bold text-slate-600">
                       1. From Lorry (Giving Stock)
                     </span>
                     <Truck className="w-4 h-4 text-blue-600" />
@@ -582,7 +582,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                   </select>
 
                   {fromLorry && (
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                    <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5">
                       <span>Loaded: <strong>{fromLorryProducts.length} Products</strong></span>
                       <span>Driver: <strong>{fromLorry.driverName}</strong></span>
                     </div>
@@ -592,7 +592,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                 {/* Destination Lorry Card */}
                 <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
+                    <span className="text-xs font-bold text-slate-600">
                       2. To Lorry (Receiving Stock)
                     </span>
                     <Truck className="w-4 h-4 text-emerald-600" />
@@ -612,7 +612,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                   </select>
 
                   {toLorry && (
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                    <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5">
                       <span>Loaded: <strong>{toLorryProducts.length} Products</strong></span>
                       <span>Driver: <strong>{toLorry.driverName}</strong></span>
                     </div>
@@ -674,7 +674,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                         {/* Quantity Inputs */}
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="flex items-center gap-1">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase">Paid:</span>
+                            <span className="text-xs font-bold text-slate-500">Paid:</span>
                             <input
                               type="number"
                               min="0"
@@ -685,13 +685,13 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                               className="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                             {avail > 0 && (
-                              <span className="text-[10px] text-slate-400 font-mono">/ {avail}</span>
+                              <span className="text-xs text-slate-400 font-mono">/ {avail}</span>
                             )}
                           </div>
 
                           {availFree > 0 && (
                             <div className="flex items-center gap-1">
-                              <span className="text-[10px] font-bold text-blue-600 uppercase">Free:</span>
+                              <span className="text-xs font-bold text-blue-600">Free:</span>
                               <input
                                 type="number"
                                 min="0"
@@ -774,7 +774,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                           {/* Quantity Inputs */}
                           <div className="flex items-center gap-2 shrink-0">
                             <div className="flex items-center gap-1">
-                              <span className="text-[10px] font-bold text-slate-500 uppercase">Paid:</span>
+                              <span className="text-xs font-bold text-slate-500">Paid:</span>
                               <input
                                 type="number"
                                 min="0"
@@ -785,13 +785,13 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                                 className="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-amber-500"
                               />
                               {avail > 0 && (
-                                <span className="text-[10px] text-slate-400 font-mono">/ {avail}</span>
+                                <span className="text-xs text-slate-400 font-mono">/ {avail}</span>
                               )}
                             </div>
 
                             {availFree > 0 && (
                               <div className="flex items-center gap-1">
-                                <span className="text-[10px] font-bold text-blue-600 uppercase">Free:</span>
+                                <span className="text-xs font-bold text-blue-600">Free:</span>
                                 <input
                                   type="number"
                                   min="0"
@@ -822,7 +822,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
 
               {/* Transfer Notes */}
               <div>
-                <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Exchange Notes / Location (Optional)
                 </label>
                 <input
@@ -830,7 +830,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   placeholder="e.g. Swapped at Kadugannawa junction to replenish bread stocks"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder-[#94a3b8] focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 

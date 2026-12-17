@@ -421,10 +421,10 @@ export const Settings: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">
-            Settings & Fleet Configuration
+            Settings
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Update lorry driver details, vehicle plate numbers, routes, company branding, and invoice terms.
+            Lorries, routes, reps, company details and bill settings.
           </p>
         </div>
 
@@ -514,7 +514,7 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                       lorry.status === 'ACTIVE'
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                         : 'bg-amber-50 text-amber-700 border border-amber-200/60'
@@ -526,7 +526,7 @@ export const Settings: React.FC = () => {
 
                 <div className="p-3.5 bg-slate-50/80 rounded-2xl space-y-2 border border-slate-100 text-xs">
                   <div>
-                    <span className="text-slate-400 font-bold uppercase tracking-wider block text-[11px]">
+                    <span className="text-slate-400 font-bold block text-xs">
                       Assigned Driver
                     </span>
                     <span className="text-sm font-bold text-slate-900 block">
@@ -540,7 +540,7 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <div className="pt-2 border-t border-slate-200/60">
-                    <span className="text-slate-400 font-bold uppercase tracking-wider block text-[11px]">
+                    <span className="text-slate-400 font-bold block text-xs">
                       Delivery Route
                     </span>
                     <span className="font-semibold text-blue-700 flex items-center gap-1 mt-0.5">
@@ -627,14 +627,14 @@ export const Settings: React.FC = () => {
                             <span className="font-bold text-sm text-slate-900 block leading-tight">
                               {rep.fullName}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-400">
+                            <span className="text-xs font-mono text-slate-400">
                               @{rep.username}
                             </span>
                           </div>
                         </div>
 
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                             rep.status === 'ACTIVE'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                               : 'bg-amber-50 text-amber-700 border border-amber-200/60'
@@ -647,7 +647,7 @@ export const Settings: React.FC = () => {
                       {/* Fleet & Phone Info */}
                       <div className="p-3 bg-slate-50/80 rounded-2xl space-y-1.5 border border-slate-100 text-xs">
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                          <span className="text-slate-400 font-bold text-xs">
                             Assigned Lorry
                           </span>
                           <span className="font-mono font-bold text-slate-800">
@@ -656,7 +656,7 @@ export const Settings: React.FC = () => {
                         </div>
 
                         {rep.lorry?.route && (
-                          <div className="flex items-center justify-between text-slate-600 text-[11px]">
+                          <div className="flex items-center justify-between text-slate-600 text-xs">
                             <span className="text-slate-400">Route:</span>
                             <span className="font-semibold text-blue-700 truncate max-w-[150px]">
                               {rep.lorry.route.name}
@@ -665,7 +665,7 @@ export const Settings: React.FC = () => {
                         )}
 
                         {rep.phone && (
-                          <div className="flex items-center justify-between text-slate-500 text-[11px] pt-1 border-t border-slate-200/60">
+                          <div className="flex items-center justify-between text-slate-500 text-xs pt-1 border-t border-slate-200/60">
                             <span className="text-slate-400">Phone:</span>
                             <span className="font-mono">{rep.phone}</span>
                           </div>
@@ -698,7 +698,7 @@ export const Settings: React.FC = () => {
                               style={{ width: `${progressPct}%` }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
                             <span>
                               Billed: <strong className="text-slate-800">{currency} {actualSales.toLocaleString()}</strong>
                             </span>
@@ -709,7 +709,7 @@ export const Settings: React.FC = () => {
                         </div>
 
                         {/* Additional Target Metrics */}
-                        <div className="pt-2 border-t border-indigo-100/60 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                        <div className="pt-2 border-t border-indigo-100/60 flex items-center justify-between text-xs text-slate-500 font-mono">
                           <span>Daily: <strong>{currency} {(rep.dailyTarget || 0).toLocaleString()}</strong></span>
                           <span>New Shops: <strong>{rep.targetNewClients || 0}/mo</strong></span>
                         </div>
@@ -756,7 +756,7 @@ export const Settings: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Distributor Company Name *
               </label>
               <input
@@ -769,7 +769,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Business Tagline / Subtitle
               </label>
               <input
@@ -782,7 +782,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Official Contact Phone Numbers
               </label>
               <input
@@ -795,7 +795,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Business Email Address
               </label>
               <input
@@ -808,7 +808,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Depot & Warehouse Address
               </label>
               <input
@@ -821,7 +821,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Business Registration (BR / Tax #)
               </label>
               <input
@@ -857,7 +857,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-bold text-slate-500 block mb-1.5">
                 Printed Invoice Footer Remarks / Disclaimer
               </label>
               <textarea
@@ -871,7 +871,7 @@ export const Settings: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Default App Currency
                 </label>
                 <select
@@ -888,7 +888,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Default Retailer Credit Limit
                 </label>
                 <input
@@ -902,7 +902,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Warehouse Min Stock Alert Threshold
                 </label>
                 <input
@@ -915,7 +915,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-rose-600 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-rose-600 block mb-1.5">
                   Hard Credit Stop Override PIN
                 </label>
                 <input
@@ -927,14 +927,14 @@ export const Settings: React.FC = () => {
                   placeholder={settings.adminCreditPasscodeSet ? 'Leave blank to keep current PIN' : 'Set a 4–8 digit PIN'}
                   className="w-full bg-slate-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-xs text-slate-400 mt-1 block">
                   Authorizes credit invoices for shops with overdue bills &gt; 30 days.{' '}
                   {settings.adminCreditPasscodeSet ? 'A PIN is set; enter a new one only to change it.' : 'No PIN is set yet.'}
                 </span>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Max Credit Terms (Days)
                 </label>
                 <input
@@ -945,7 +945,7 @@ export const Settings: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, maxCreditDays: parseInt(e.target.value, 10) || 30 })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-[11px] text-slate-400 mt-1 block">
+                <span className="text-xs text-slate-400 mt-1 block">
                   Unpaid bills older than this will trigger automatic Hard Credit Stop. Default: 30 days.
                 </span>
               </div>
@@ -1077,7 +1077,7 @@ export const Settings: React.FC = () => {
               )}
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Lorry Vehicle Plate Number *
                 </label>
                 <input
@@ -1091,7 +1091,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Assigned Driver Name *
                 </label>
                 <input
@@ -1105,7 +1105,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Driver Contact Phone
                 </label>
                 <input
@@ -1119,7 +1119,7 @@ export const Settings: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <label className="text-xs font-bold text-slate-500">
                     Assigned Route
                   </label>
                   <button
@@ -1158,7 +1158,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Operational Status
                 </label>
                 <select
@@ -1224,7 +1224,7 @@ export const Settings: React.FC = () => {
               )}
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Route Code *
                 </label>
                 <input
@@ -1238,7 +1238,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Route Name *
                 </label>
                 <input
@@ -1252,7 +1252,7 @@ export const Settings: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-slate-500 block mb-1.5">
                   Territory / Locality Description
                 </label>
                 <textarea
@@ -1323,7 +1323,7 @@ export const Settings: React.FC = () => {
             <form onSubmit={handleSaveRep} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Full Name *
                   </label>
                   <input
@@ -1337,7 +1337,7 @@ export const Settings: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Phone Number
                   </label>
                   <input
@@ -1352,7 +1352,7 @@ export const Settings: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Login Username *
                   </label>
                   <input
@@ -1367,7 +1367,7 @@ export const Settings: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     {isNewRep ? 'Login Password *' : 'Reset Password'}
                   </label>
                   <input
@@ -1382,7 +1382,7 @@ export const Settings: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Assigned Delivery Lorry
                   </label>
                   <select
@@ -1400,7 +1400,7 @@ export const Settings: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Account Status
                   </label>
                   <select
@@ -1418,14 +1418,14 @@ export const Settings: React.FC = () => {
               <div className="pt-3 border-t border-slate-100 space-y-3">
                 <div className="flex items-center gap-2">
                   <Target className="w-4 h-4 text-indigo-600" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <span className="text-xs font-bold text-slate-700">
                     Performance Sales Targets (Admin Set)
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       Monthly Target ({currency})
                     </label>
                     <input
@@ -1439,7 +1439,7 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       Daily Target ({currency})
                     </label>
                     <input
@@ -1453,7 +1453,7 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       New Shops / Mo
                     </label>
                     <input

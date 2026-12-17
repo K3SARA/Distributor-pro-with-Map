@@ -20,21 +20,22 @@ export const CreditRiskBadge: React.FC<CreditRiskBadgeProps> = ({
   const { reliability, averageDaysToPay, aging, isCreditBlocked, blockReason } = creditRisk;
 
   // Format avg days
-  const avgDaysStr = averageDaysToPay !== null ? `${Math.round(averageDaysToPay)}d` : null;
+  const avgDaysStr = averageDaysToPay !== null ? `${Math.round(averageDaysToPay)} days` : null;
+  const lateDays = aging.oldestUnpaidDays > 0 ? `${aging.oldestUnpaidDays} ${aging.oldestUnpaidDays === 1 ? 'day' : 'days'} late` : null;
 
   if (isCreditBlocked) {
     return (
       <span
-        title={blockReason || 'Hard Credit Stop Enforced: Overdue bills or exceeded limit'}
+        title={blockReason || 'No more credit: this shop has overdue bills or is over its credit limit'}
         className={`inline-flex items-center gap-1 font-bold rounded-lg border text-rose-700 bg-rose-50 border-rose-300 shadow-2xs ${
-          compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+          compact ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-xs'
         } ${className}`}
       >
         <Ban className="w-3 h-3 text-rose-600 shrink-0" />
-        <span>Credit Blocked</span>
-        {aging.oldestUnpaidDays > 0 && (
-          <span className="font-mono text-[10px] bg-rose-200/60 text-rose-800 px-1 rounded">
-            {aging.oldestUnpaidDays}d
+        <span>Credit stopped</span>
+        {lateDays && !compact && (
+          <span className="text-xs bg-rose-200/60 text-rose-800 px-1 rounded font-semibold">
+            {lateDays}
           </span>
         )}
       </span>
@@ -45,54 +46,40 @@ export const CreditRiskBadge: React.FC<CreditRiskBadgeProps> = ({
     case 'EXCELLENT':
       return (
         <span
-          title={`Prompt Payer: Average turnaround ${avgDaysStr || 'immediate'}`}
+          title={`Pays on time${avgDaysStr ? ` (usually within ${avgDaysStr})` : ''}`}
           className={`inline-flex items-center gap-1 font-bold rounded-lg border text-emerald-700 bg-emerald-50 border-emerald-200 shadow-2xs ${
-            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+            compact ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-xs'
           } ${className}`}
         >
           <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span>Prompt</span>
-          {showDays && avgDaysStr && (
-            <span className="font-mono text-[10px] text-emerald-600 font-normal">
-              ~{avgDaysStr}
-            </span>
-          )}
+          <span>Pays on time</span>
         </span>
       );
 
     case 'GOOD':
       return (
         <span
-          title={`Good Standing: Average turnaround ${avgDaysStr || 'under 30d'}`}
+          title={`Pays well${avgDaysStr ? ` (usually within ${avgDaysStr})` : ''}`}
           className={`inline-flex items-center gap-1 font-bold rounded-lg border text-blue-700 bg-blue-50 border-blue-200 shadow-2xs ${
-            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+            compact ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-xs'
           } ${className}`}
         >
           <ShieldCheck className="w-3 h-3 text-blue-600 shrink-0" />
-          <span>Good</span>
-          {showDays && avgDaysStr && (
-            <span className="font-mono text-[10px] text-blue-600 font-normal">
-              ~{avgDaysStr}
-            </span>
-          )}
+          <span>Pays well</span>
         </span>
       );
 
     case 'MODERATE':
       return (
         <span
-          title={`Moderate Risk: Average turnaround ${avgDaysStr || '30-45d'}`}
+          title={`Pays slowly${avgDaysStr ? ` (usually after ${avgDaysStr})` : ''}`}
           className={`inline-flex items-center gap-1 font-bold rounded-lg border text-amber-700 bg-amber-50 border-amber-300 shadow-2xs ${
-            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+            compact ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-xs'
           } ${className}`}
         >
           <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-          <span>Moderate</span>
-          {showDays && avgDaysStr && (
-            <span className="font-mono text-[10px] text-amber-700 font-normal">
-              ~{avgDaysStr}
-            </span>
-          )}
+          <span>Pays slowly</span>
+
         </span>
       );
 
@@ -100,22 +87,18 @@ export const CreditRiskBadge: React.FC<CreditRiskBadgeProps> = ({
     default:
       return (
         <span
-          title={`High Risk: Overdue balance or slow payment turnaround (${avgDaysStr || '45d+'})`}
+          title={`Late payer: has overdue bills or pays very slowly${avgDaysStr ? ` (usually after ${avgDaysStr})` : ''}`}
           className={`inline-flex items-center gap-1 font-bold rounded-lg border text-rose-700 bg-rose-50 border-rose-300 shadow-2xs ${
-            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'
+            compact ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-xs'
           } ${className}`}
         >
           <ShieldAlert className="w-3 h-3 text-rose-600 shrink-0" />
-          <span>High Risk</span>
-          {aging.oldestUnpaidDays > 0 ? (
-            <span className="font-mono text-[10px] text-rose-700 font-normal">
-              {aging.oldestUnpaidDays}d
+          <span>Late payer</span>
+          {showDays && !compact && lateDays && (
+            <span className="text-xs text-rose-700 font-normal">
+              {lateDays}
             </span>
-          ) : avgDaysStr ? (
-            <span className="font-mono text-[10px] text-rose-700 font-normal">
-              ~{avgDaysStr}
-            </span>
-          ) : null}
+          )}
         </span>
       );
   }
@@ -152,7 +135,7 @@ export const CustomerAgingCard: React.FC<CustomerAgingCardProps> = ({
           )}
         </div>
         {isCreditBlocked && (
-          <span className="text-[11px] font-bold text-rose-700 bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-lg flex items-center gap-1">
+          <span className="text-xs font-bold text-rose-700 bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-lg flex items-center gap-1">
             <Ban className="w-3 h-3 text-rose-600" />
             Hard Stop Active
           </span>
@@ -170,7 +153,7 @@ export const CustomerAgingCard: React.FC<CustomerAgingCardProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
         {/* Current 0-15d */}
         <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-          <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+          <div className="text-xs font-bold text-slate-400">
             Current (0-15d)
           </div>
           <div className="text-xs sm:text-sm font-bold font-mono text-slate-800 mt-1">
@@ -180,7 +163,7 @@ export const CustomerAgingCard: React.FC<CustomerAgingCardProps> = ({
 
         {/* 16-30d */}
         <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-          <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+          <div className="text-xs font-bold text-slate-400">
             16 - 30 Days
           </div>
           <div className="text-xs sm:text-sm font-bold font-mono text-slate-800 mt-1">
@@ -190,8 +173,8 @@ export const CustomerAgingCard: React.FC<CustomerAgingCardProps> = ({
 
         {/* 31-60d Overdue */}
         <div className={`p-2.5 rounded-xl border shadow-2xs ${aging.days31to60 > 0 ? 'bg-amber-50/80 border-amber-300' : 'bg-white border-slate-200/80'}`}>
-          <div className={`text-[10px] uppercase font-bold tracking-wider ${aging.days31to60 > 0 ? 'text-amber-700' : 'text-slate-400'}`}>
-            31 - 60 Days {aging.days31to60 > 0 && '⚠️'}
+          <div className={`text-xs font-bold ${aging.days31to60 > 0 ? 'text-amber-700' : 'text-slate-400'}`}>
+            31 - 60 Days {aging.days31to60 > 0 && ''}
           </div>
           <div className={`text-xs sm:text-sm font-bold font-mono mt-1 ${aging.days31to60 > 0 ? 'text-amber-700' : 'text-slate-800'}`}>
             {format(aging.days31to60)}
@@ -200,8 +183,8 @@ export const CustomerAgingCard: React.FC<CustomerAgingCardProps> = ({
 
         {/* >60d Critical */}
         <div className={`p-2.5 rounded-xl border shadow-2xs ${aging.over60 > 0 ? 'bg-rose-50/80 border-rose-300' : 'bg-white border-slate-200/80'}`}>
-          <div className={`text-[10px] uppercase font-bold tracking-wider ${aging.over60 > 0 ? 'text-rose-700' : 'text-slate-400'}`}>
-            &gt; 60 Days {aging.over60 > 0 && '⛔'}
+          <div className={`text-xs font-bold ${aging.over60 > 0 ? 'text-rose-700' : 'text-slate-400'}`}>
+            &gt; 60 Days {aging.over60 > 0 && ''}
           </div>
           <div className={`text-xs sm:text-sm font-bold font-mono mt-1 ${aging.over60 > 0 ? 'text-rose-700' : 'text-slate-800'}`}>
             {format(aging.over60)}

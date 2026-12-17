@@ -110,7 +110,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
         setErrorMessage(
           cachedUser
-            ? `Server offline. You can tap "⚡ Work in Offline Mode" below to bill without internet, or check Wi-Fi/Server Settings.`
+            ? `Server offline. You can tap "Work in Offline Mode" below to bill without internet, or check Wi-Fi/Server Settings.`
             : 'Server offline. Sign in once while connected before using offline mode on this device. Check Wi-Fi/Server Settings.'
         );
       } else {
@@ -140,7 +140,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         />
         <div className="hidden sm:block">
           <span className="text-white font-bold text-xs tracking-tight block">{BRAND.name}</span>
-          <span className="text-amber-300 text-[10px] font-medium block">Hambanthota, Sri Lanka</span>
+          <span className="text-amber-300 text-xs font-medium block">Hambanthota, Sri Lanka</span>
         </div>
       </div>
 
@@ -156,57 +156,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         </div>
         <h1 className="sr-only">{BRAND.name}</h1>
 
-        {/* Portal Quick Selector Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-[11px] font-semibold text-slate-600">
-          <button
-            type="button"
-            onClick={() => {
-              setUsername('supplier');
-              setPassword('');
-            }}
-            className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
-              username === 'supplier' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
-            }`}
-          >
-            🏢 Supplier
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUsername('distributor1');
-              setPassword('');
-            }}
-            className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
-              username === 'distributor1' ? 'bg-white text-purple-900 shadow-2xs font-bold' : 'hover:text-slate-900'
-            }`}
-          >
-            🏪 Branch
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUsername('admin');
-              setPassword('');
-            }}
-            className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
-              username === 'admin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
-            }`}
-          >
-            🏭 Agency
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUsername('navin');
-              setPassword('');
-            }}
-            className={`py-1.5 px-1 rounded text-center transition cursor-pointer ${
-              username === 'navin' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'
-            }`}
-          >
-            🚚 Rep
-          </button>
-        </div>
 
         {/* Error Alert */}
         {errorMessage && (
@@ -230,7 +179,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Username"
               required
-              className="w-full bg-white border border-[#cfd4dc] rounded-xs pl-10 pr-4 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:italic placeholder-slate-400 focus:outline-none focus:border-slate-800 transition"
+              className="w-full bg-white border border-[#cfd4dc] rounded-xs pl-10 pr-4 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:italic placeholder-[#94a3b8] focus:outline-none focus:border-slate-800 transition"
             />
           </div>
 
@@ -245,7 +194,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
               required
-              className="w-full bg-white border border-[#cfd4dc] rounded-xs pl-10 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:italic placeholder-slate-400 focus:outline-none focus:border-slate-800 transition"
+              className="w-full bg-white border border-[#cfd4dc] rounded-xs pl-10 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:italic placeholder-[#94a3b8] focus:outline-none focus:border-slate-800 transition"
             />
             <button
               type="button"
@@ -258,7 +207,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           </div>
 
           {/* Remember Me & Help */}
-          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-400 pt-0.5">
+          <div className="flex items-center justify-between text-xs sm:text-xs text-slate-400 pt-0.5">
             <label className="flex items-center gap-1.5 cursor-pointer hover:text-slate-600 select-none">
               <input
                 type="checkbox"
@@ -295,14 +244,14 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             >
               <WifiOff className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span>
-                {`⚡ Enter Offline Mode (${cachedUser.fullName || cachedUser.username})`}
+                {`Enter Offline Mode (${cachedUser.fullName || cachedUser.username})`}
               </span>
             </button>
           </div>
           )}
 
           {/* Server Connection Bar */}
-          <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
+          <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100">
             <span className="flex items-center gap-1 truncate mr-1">
               <Server className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span className="font-mono text-slate-700 font-bold truncate">
@@ -324,7 +273,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
           {/* Subtext */}
           <div className="text-center pt-1">
-            <span className="text-[11px] text-slate-400 hover:text-slate-600 transition cursor-default">
+            <span className="text-xs text-slate-400 hover:text-slate-600 transition cursor-default">
               {BRAND.name} Distribution Console
             </span>
           </div>
@@ -333,7 +282,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       </div>
 
       {/* Business Details in bottom bar */}
-      <div className="absolute bottom-4 text-center text-[11px] text-slate-300 font-mono z-10 px-4">
+      <div className="absolute bottom-4 text-center text-xs text-slate-300 font-mono z-10 px-4">
         {BRAND.legalName} &bull; {BRAND.address} &bull; Tel: {BRAND.phone}
       </div>
 
@@ -360,7 +309,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             </p>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              <label className="text-xs font-bold text-slate-700">
                 Server Base URL
               </label>
               <input
@@ -374,12 +323,12 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
             {/* Quick preset buttons */}
             <div className="space-y-1">
-              <span className="text-[10px] text-slate-400 font-semibold uppercase">Presets:</span>
+              <span className="text-xs text-slate-400 font-semibold">Presets:</span>
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setServerInputUrl(DEFAULT_MOBILE_SERVER_URL)}
-                  className="text-[11px] px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono text-slate-700 cursor-pointer"
+                  className="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono text-slate-700 cursor-pointer"
                 >
                   Live server ({DEFAULT_MOBILE_SERVER_URL.replace(/^https:\/\//, '')})
                 </button>

@@ -15,7 +15,7 @@ export const SellingMethodToggle: React.FC<{
   label?: string;
 }> = ({ value, onChange, busy, label = 'Selling method' }) => (
   <div className="flex items-center justify-between gap-3">
-    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+    <span className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
       {label}
       {busy && <Loader2 className="w-3 h-3 animate-spin" />}
     </span>
@@ -26,7 +26,7 @@ export const SellingMethodToggle: React.FC<{
           type="button"
           disabled={busy}
           onClick={() => o.id !== value && onChange(o.id)}
-          className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors ${
+          className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${
             value === o.id ? 'bg-[#0E5530] text-white' : 'text-slate-500 hover:text-slate-800'
           }`}
         >

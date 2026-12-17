@@ -174,10 +174,10 @@ export const Reports: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 pb-4 sm:pb-6 print:hidden">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">
-            Reports & Fleet Audit
+            Reports
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5 sm:mt-1">
-            Reconciliation sheets for 3 lorries, route analysis, driver bills, and warehouse stock flow.
+            Lorry, route, rep and stock reports. Print or export any of them.
           </p>
         </div>
 
@@ -198,15 +198,15 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Toolbar: Report Tabs & Date Range Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 print:hidden">
-        {/* Report Tabs */}
-        <div className="flex gap-1 sm:gap-1.5 bg-slate-200/60 p-1 sm:p-1.5 rounded-2xl w-full sm:w-fit overflow-x-auto pb-1 sm:pb-1.5">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 sm:gap-4 print:hidden">
+        {/* Report Tabs: wrap onto a second line instead of hiding off the edge */}
+        <div className="flex flex-wrap gap-1 sm:gap-1.5 bg-slate-200/60 p-1 sm:p-1.5 rounded-2xl w-full sm:w-fit">
           <button
             onClick={() => setActiveTab('PNL')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap ${activeTab === 'PNL' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-700 hover:text-slate-900'
               }`}
           >
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> Profit & Loss (P&L)
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> Profit & Loss
           </button>
           <button
             onClick={() => setActiveTab('LORRIES')}
@@ -278,13 +278,13 @@ export const Reports: React.FC = () => {
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                {activeTab === 'LORRIES' && 'Lorry Morning Load & Evening Settlement Audit'}
-                {activeTab === 'RETURNS' && 'Vehicle-Wise Returns & Damage Goods Audit'}
-                {activeTab === 'REPS' && 'Sales Reps Quota Performance & Route Distribution Audit'}
-                {activeTab === 'ROUTES' && `${routeSummaries.length || 3} Routes Distribution Performance Analysis`}
-                {activeTab === 'SALES' && 'Daily Driver Sales Bills Log'}
-                {activeTab === 'STOCK' && 'Central Warehouse Stock Movements (Inbounds, Loads, Returns)'}
-                {activeTab === 'BALANCES' && 'Route Retail Customer Credit Statements'}
+                {activeTab === 'LORRIES' && 'Lorry loads and settlements'}
+                {activeTab === 'RETURNS' && 'Returns and damaged goods by lorry'}
+                {activeTab === 'REPS' && 'Rep sales against targets'}
+                {activeTab === 'ROUTES' && 'Sales by route'}
+                {activeTab === 'SALES' && 'All bills'}
+                {activeTab === 'STOCK' && 'Stock coming in and going out of the warehouse'}
+                {activeTab === 'BALANCES' && 'What each shop owes'}
               </h2>
               <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
                 <span>Filter: <strong>{getPresetLabel()}</strong></span>
@@ -315,6 +315,9 @@ export const Reports: React.FC = () => {
 
           const cashRatio = summary.totalAllSales > 0 ? Math.round((summary.totalCashSales / summary.totalAllSales) * 100) : 0;
           const creditRatio = summary.totalAllSales > 0 ? Math.round((summary.totalCreditSale / summary.totalAllSales) * 100) : 0;
+          // Whatever is neither cash nor credit (cheques, bank deposits) so the three parts add up to the total.
+          const otherSales = Math.max(0, summary.totalAllSales - summary.totalCashSales - summary.totalCreditSale);
+          const otherRatio = summary.totalAllSales > 0 && otherSales > 0.5 ? Math.max(0, 100 - cashRatio - creditRatio) : 0;
           const lorrySummaries = lorryReport?.lorrySummaries || [];
 
           return (
@@ -322,7 +325,7 @@ export const Reports: React.FC = () => {
               {/* Ultra Minimal 3-Card Unified Fleet Summary */}
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-bold text-slate-400">
                     Fleet Sales & Settlement Summary ({getPresetLabel()})
                   </span>
                   <span className="text-xs font-semibold text-slate-500">
@@ -334,7 +337,7 @@ export const Reports: React.FC = () => {
                   {/* Card 1: Total All Sales */}
                   <div className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-2xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-bold text-slate-400">
                         Total All Sales
                       </span>
                       <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
@@ -344,7 +347,7 @@ export const Reports: React.FC = () => {
                     <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900">
                       {formatMoney(summary.totalAllSales)}
                     </div>
-                    <p className="text-[11px] text-slate-500 font-medium">
+                    <p className="text-xs text-slate-500 font-medium">
                       Gross dispatched turnover across all 3 lorries
                     </p>
                   </div>
@@ -352,7 +355,7 @@ export const Reports: React.FC = () => {
                   {/* Card 2: Total Cash Sales */}
                   <div className="p-4 sm:p-5 bg-emerald-50/60 border border-emerald-200/70 rounded-2xl sm:rounded-3xl shadow-2xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                      <span className="text-xs font-bold text-emerald-800">
                         Total Cash Sales
                       </span>
                       <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200/60">
@@ -362,7 +365,7 @@ export const Reports: React.FC = () => {
                     <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-700">
                       {formatMoney(summary.totalCashSales)}
                     </div>
-                    <p className="text-[11px] text-emerald-700 font-medium">
+                    <p className="text-xs text-emerald-700 font-medium">
                       Actual physical cash collected & settled
                     </p>
                   </div>
@@ -370,7 +373,7 @@ export const Reports: React.FC = () => {
                   {/* Card 3: Total Credit Sale */}
                   <div className="p-4 sm:p-5 bg-amber-50/60 border border-amber-200/70 rounded-2xl sm:rounded-3xl shadow-2xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                      <span className="text-xs font-bold text-amber-800">
                         Total Credit Sale
                       </span>
                       <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200/60">
@@ -380,7 +383,7 @@ export const Reports: React.FC = () => {
                     <div className="text-xl sm:text-2xl font-bold font-mono text-amber-700">
                       {formatMoney(summary.totalCreditSale)}
                     </div>
-                    <p className="text-[11px] text-amber-700 font-medium">
+                    <p className="text-xs text-amber-700 font-medium">
                       Unpaid balances & customer credit pending
                     </p>
                   </div>
@@ -398,11 +401,21 @@ export const Reports: React.FC = () => {
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
                       Credit: <strong className="text-slate-900 font-mono">{formatMoney(summary.totalCreditSale)}</strong> ({creditRatio}%)
                     </span>
+                    {otherRatio > 0 && (
+                      <>
+                        <span>•</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                          Cheques &amp; bank: <strong className="text-slate-900 font-mono">{formatMoney(otherSales)}</strong> ({otherRatio}%)
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="w-full sm:w-48 h-2 bg-slate-200 rounded-full overflow-hidden flex">
                     <div style={{ width: `${cashRatio}%` }} className="h-full bg-emerald-500 transition-all duration-300" title={`Cash: ${cashRatio}%`} />
                     <div style={{ width: `${creditRatio}%` }} className="h-full bg-amber-400 transition-all duration-300" title={`Credit: ${creditRatio}%`} />
+                    {otherRatio > 0 && <div style={{ width: `${otherRatio}%` }} className="h-full bg-blue-400 transition-all duration-300" title={`Cheques & bank: ${otherRatio}%`} />}
                   </div>
                 </div>
               </div>
@@ -411,10 +424,10 @@ export const Reports: React.FC = () => {
               {lorrySummaries.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-xs font-bold text-slate-400">
                       Lorry-Wise Cash & Credit Reconciliation
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-400">
                       Individual vehicle breakdown
                     </span>
                   </div>
@@ -426,7 +439,7 @@ export const Reports: React.FC = () => {
                           <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-xl">
                             {l.vehicleNumber}
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/60">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/60">
                             {l.routeName || 'Assigned Route'}
                           </span>
                         </div>
@@ -436,7 +449,7 @@ export const Reports: React.FC = () => {
                             Driver: <strong className="text-slate-800">{l.driverName}</strong>
                           </div>
                           <div className="flex items-baseline justify-between mt-1.5">
-                            <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Total Sales</span>
+                            <span className="text-xs text-slate-400 font-bold">Total Sales</span>
                             <span className="font-mono font-bold text-slate-900 text-base">
                               {formatMoney(l.totalAllSales)}
                             </span>
@@ -446,21 +459,21 @@ export const Reports: React.FC = () => {
                         {/* Side-by-Side Cash vs Credit */}
                         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-100">
                           <div className="p-2 bg-emerald-50/60 rounded-xl border border-emerald-100/70">
-                            <span className="text-[9px] uppercase font-bold text-emerald-800 block">Cash Sales</span>
+                            <span className="text-xs font-bold text-emerald-800 block">Cash Sales</span>
                             <span className="font-mono font-bold text-emerald-700 text-xs block mt-0.5">
                               {formatMoney(l.totalCashSales)}
                             </span>
-                            <span className="text-[9px] text-emerald-600 block mt-0.5 font-medium">
+                            <span className="text-xs text-emerald-600 block mt-0.5 font-medium">
                               {Math.round(l.cashRatio)}% Cash
                             </span>
                           </div>
 
                           <div className="p-2 bg-amber-50/60 rounded-xl border border-amber-100/70">
-                            <span className="text-[9px] uppercase font-bold text-amber-800 block">Credit Sale</span>
+                            <span className="text-xs font-bold text-amber-800 block">Credit Sale</span>
                             <span className="font-mono font-bold text-amber-700 text-xs block mt-0.5">
                               {formatMoney(l.totalCreditSale)}
                             </span>
-                            <span className="text-[9px] text-amber-600 block mt-0.5 font-medium">
+                            <span className="text-xs text-amber-600 block mt-0.5 font-medium">
                               {Math.round(100 - l.cashRatio)}% Credit
                             </span>
                           </div>
@@ -474,10 +487,10 @@ export const Reports: React.FC = () => {
               {/* Lorry Loadings Detailed Ledger Table */}
               <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800">
                     Morning Load & Evening Settlement Log
                   </span>
-                  <span className="text-[11px] text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                  <span className="text-xs text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                     {getPresetLabel()}
                   </span>
                 </div>
@@ -485,7 +498,7 @@ export const Reports: React.FC = () => {
                 <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
                   <table className="w-full text-left border-collapse text-xs min-w-[840px]">
                     <thead>
-                      <tr className="bg-slate-50/80 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-100">
+                      <tr className="bg-slate-50/80 text-slate-500 text-xs font-bold border-b border-slate-100">
                         <th className="py-3 px-3.5">Gate Pass #</th>
                         <th className="py-3 px-3.5">Date</th>
                         <th className="py-3 px-3.5">Lorry / Driver</th>
@@ -521,14 +534,14 @@ export const Reports: React.FC = () => {
                               </td>
                               <td className="py-3 px-3.5">
                                 <span className="font-bold text-slate-800 block">{load.lorry?.vehicleNumber}</span>
-                                <span className="text-slate-400 text-[11px]">{load.lorry?.driverName}</span>
+                                <span className="text-slate-400 text-xs">{load.lorry?.driverName}</span>
                               </td>
                               <td className="py-3 px-3.5 font-medium text-slate-700">{load.lorry?.route?.name || '—'}</td>
                               <td className="py-3 px-3 text-center font-mono font-bold text-slate-900">{load.totalLoadedItems}</td>
                               <td className="py-3 px-3 text-center font-mono font-bold text-emerald-600">{load.totalSoldItems}</td>
                               <td className="py-3 px-3 text-center font-mono font-semibold text-blue-600">
                                 {load.totalFreeItems > 0 ? (
-                                  <span className="px-1.5 py-0.2 bg-blue-50 text-blue-700 rounded font-bold text-[11px]">
+                                  <span className="px-1.5 py-0.2 bg-blue-50 text-blue-700 rounded font-bold text-xs">
                                     +{load.totalFreeItems}
                                   </span>
                                 ) : (
@@ -541,7 +554,7 @@ export const Reports: React.FC = () => {
                               <td className="py-3 px-3.5 text-right font-mono font-bold text-amber-600 bg-amber-50/20">{formatMoney(creditSales)}</td>
                               <td className="py-3 px-3.5 text-center">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${load.status === 'SETTLED'
+                                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${load.status === 'SETTLED'
                                       ? 'bg-slate-100 text-slate-600'
                                       : 'bg-blue-50 text-blue-700 border border-blue-200/60'
                                     }`}
@@ -556,7 +569,7 @@ export const Reports: React.FC = () => {
                     </tbody>
                     <tfoot className="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-xs text-slate-900">
                       <tr>
-                        <td colSpan={4} className="py-3.5 px-3.5 uppercase tracking-wider text-slate-600 font-extrabold text-[11px]">
+                        <td colSpan={4} className="py-3.5 px-3.5 text-slate-600 font-extrabold text-xs">
                           All Dispatches Total
                         </td>
                         <td className="py-3.5 px-3 text-center font-mono">{summary.totalLoadedItems}</td>
@@ -566,7 +579,7 @@ export const Reports: React.FC = () => {
                         <td className="py-3.5 px-3.5 text-right font-mono text-slate-900">{formatMoney(summary.totalAllSales)}</td>
                         <td className="py-3.5 px-3.5 text-right font-mono text-emerald-700 bg-emerald-100/40">{formatMoney(summary.totalCashSales)}</td>
                         <td className="py-3.5 px-3.5 text-right font-mono text-amber-700 bg-amber-100/40">{formatMoney(summary.totalCreditSale)}</td>
-                        <td className="py-3.5 px-3.5 text-center font-mono text-[11px] text-slate-700">{cashRatio}% Cash</td>
+                        <td className="py-3.5 px-3.5 text-center font-mono text-xs text-slate-700">{cashRatio}% Cash</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -606,13 +619,13 @@ export const Reports: React.FC = () => {
                 {/* 1. Total Deductions */}
                 <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-2">
                   <div className="flex items-center justify-between text-slate-500">
-                    <span className="text-xs font-bold uppercase tracking-wider">Total Return Credit</span>
+                    <span className="text-xs font-bold">Total Return Credit</span>
                     <RotateCcw className="w-4 h-4 text-slate-400" />
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                     {formatMoney(returnsReport.summary.totalReturnValue)}
                   </div>
-                  <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                  <div className="text-xs text-slate-500 flex items-center justify-between">
                     <span>{returnsReport.summary.totalBillsWithReturns} Bills with deductions</span>
                     <span className="font-semibold">{returnsReport.summary.totalDamageUnits + returnsReport.summary.totalResaleUnits} units</span>
                   </div>
@@ -621,45 +634,45 @@ export const Reports: React.FC = () => {
                 {/* 2. Damage & Expired */}
                 <div className="bg-rose-50/50 border border-rose-200/70 rounded-2xl p-4 sm:p-5 space-y-2">
                   <div className="flex items-center justify-between text-rose-800">
-                    <span className="text-xs font-bold uppercase tracking-wider">Market Damage / Expired</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700">Deduction</span>
+                    <span className="text-xs font-bold">Market Damage / Expired</span>
+                    <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-700">Deduction</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-rose-700 font-mono">
                     {formatMoney(returnsReport.summary.totalDamageValue)}
                   </div>
-                  <div className="text-[11px] text-rose-800/80 flex items-center justify-between">
+                  <div className="text-xs text-rose-800/80 flex items-center justify-between">
                     <span>{returnsReport.summary.totalDamageUnits} units quarantined</span>
-                    <span className="text-[10px] bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">Cost Rs. 0</span>
+                    <span className="text-xs bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">Cost Rs. 0</span>
                   </div>
                 </div>
 
                 {/* 3. Good Resellable Returns */}
                 <div className="bg-emerald-50/50 border border-emerald-200/70 rounded-2xl p-4 sm:p-5 space-y-2">
                   <div className="flex items-center justify-between text-emerald-800">
-                    <span className="text-xs font-bold uppercase tracking-wider">Good Resale Returns</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700">Restocked</span>
+                    <span className="text-xs font-bold">Good Resale Returns</span>
+                    <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-700">Restocked</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-emerald-700 font-mono">
                     {formatMoney(returnsReport.summary.totalResaleValue)}
                   </div>
-                  <div className="text-[11px] text-emerald-800/80 flex items-center justify-between">
+                  <div className="text-xs text-emerald-800/80 flex items-center justify-between">
                     <span>{returnsReport.summary.totalResaleUnits} units added back</span>
-                    <span className="text-[10px] bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">In Warehouse</span>
+                    <span className="text-xs bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">In Warehouse</span>
                   </div>
                 </div>
 
                 {/* 4. Fleet Vehicles Active */}
                 <div className="bg-blue-50/50 border border-blue-200/70 rounded-2xl p-4 sm:p-5 space-y-2">
                   <div className="flex items-center justify-between text-blue-800">
-                    <span className="text-xs font-bold uppercase tracking-wider">Fleet Coverage</span>
+                    <span className="text-xs font-bold">Fleet Coverage</span>
                     <Truck className="w-4 h-4 text-blue-500" />
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-blue-900 font-mono">
                     {returnsReport.summary.totalVehiclesWithReturns} Vehicles
                   </div>
-                  <div className="text-[11px] text-blue-700 flex items-center justify-between">
+                  <div className="text-xs text-blue-700 flex items-center justify-between">
                     <span>{returnsReport.summary.totalEveningUnsoldUnits} unsold route units</span>
-                    <span className="text-[10px] bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">Settled</span>
+                    <span className="text-xs bg-white/70 px-1.5 py-0.5 rounded font-mono font-bold">Settled</span>
                   </div>
                 </div>
               </div>
@@ -667,7 +680,7 @@ export const Reports: React.FC = () => {
               {/* Vehicle Wise Summary Cards */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-500">
                     Vehicle-Wise Return Summaries
                   </span>
                   <span className="text-xs text-slate-400 font-medium">
@@ -709,7 +722,7 @@ export const Reports: React.FC = () => {
                             <span className="text-sm font-extrabold text-slate-900 font-mono block">
                               {formatMoney(v.totalReturnsValue)}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                               {v.billsWithReturnsCount} {v.billsWithReturnsCount === 1 ? 'bill' : 'bills'}
                             </span>
                           </div>
@@ -718,25 +731,25 @@ export const Reports: React.FC = () => {
                         {/* Breakdown Metrics */}
                         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
                           <div className="bg-rose-50/60 rounded-xl p-2">
-                            <span className="text-[10px] font-bold text-rose-700 block uppercase">
+                            <span className="text-xs font-bold text-rose-700 block">
                               Damaged
                             </span>
                             <div className="font-mono font-bold text-rose-800 text-xs">
                               {v.damageCount} units
                             </div>
-                            <div className="text-[10px] text-rose-600 font-mono">
+                            <div className="text-xs text-rose-600 font-mono">
                               {formatMoney(v.damageValue)}
                             </div>
                           </div>
 
                           <div className="bg-emerald-50/60 rounded-xl p-2">
-                            <span className="text-[10px] font-bold text-emerald-700 block uppercase">
+                            <span className="text-xs font-bold text-emerald-700 block">
                               Resellable
                             </span>
                             <div className="font-mono font-bold text-emerald-800 text-xs">
                               {v.resaleCount} units
                             </div>
-                            <div className="text-[10px] text-emerald-600 font-mono">
+                            <div className="text-xs text-emerald-600 font-mono">
                               {formatMoney(v.resaleValue)}
                             </div>
                           </div>
@@ -757,7 +770,7 @@ export const Reports: React.FC = () => {
                                 title={`Resale: ${resalePct}%`}
                               />
                             </div>
-                            <div className="flex justify-between text-[9px] font-mono text-slate-400">
+                            <div className="flex justify-between text-xs font-mono text-slate-400">
                               <span>Damage: {damagePct}%</span>
                               <span>Resale: {resalePct}%</span>
                             </div>
@@ -818,8 +831,8 @@ export const Reports: React.FC = () => {
                       className="text-xs bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700 focus:outline-none"
                     >
                       <option value="ALL">All Conditions</option>
-                      <option value="DAMAGE">💥 Damaged Only</option>
-                      <option value="RESALE">✨ Resellable Only</option>
+                      <option value="DAMAGE">Damaged Only</option>
+                      <option value="RESALE">Resellable Only</option>
                     </select>
                   </div>
                 </div>
@@ -827,7 +840,7 @@ export const Reports: React.FC = () => {
                 {/* Table */}
                 <div className="overflow-x-auto border border-slate-200/80 rounded-2xl">
                   <table className="w-full text-left border-collapse text-xs min-w-[800px]">
-                    <thead className="bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider border-b border-slate-200/80">
+                    <thead className="bg-slate-50 text-slate-500 text-xs font-bold border-b border-slate-200/80">
                       <tr>
                         <th className="p-3 pl-4">Date / Time</th>
                         <th className="p-3">Vehicle & Driver</th>
@@ -851,9 +864,9 @@ export const Reports: React.FC = () => {
                       ) : (
                         filteredItems.map((item) => (
                           <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                            <td className="p-3 pl-4 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                            <td className="p-3 pl-4 whitespace-nowrap text-slate-500 font-mono text-xs">
                               {new Date(item.date).toLocaleDateString()}
-                              <span className="block text-[10px] text-slate-400">
+                              <span className="block text-xs text-slate-400">
                                 {new Date(item.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </td>
@@ -861,14 +874,14 @@ export const Reports: React.FC = () => {
                               <span className="font-bold text-slate-900 font-mono block">
                                 {item.vehicleNumber}
                               </span>
-                              <span className="text-[10px] text-slate-500">{item.driverName}</span>
+                              <span className="text-xs text-slate-500">{item.driverName}</span>
                             </td>
                             <td className="p-3 whitespace-nowrap font-mono">
                               <span className="font-semibold text-blue-600 block">
                                 {item.paperBillNumber || item.orderNumber}
                               </span>
                               {item.paperBillNumber && (
-                                <span className="text-[10px] text-slate-400">{item.orderNumber}</span>
+                                <span className="text-xs text-slate-400">{item.orderNumber}</span>
                               )}
                             </td>
                             <td className="p-3">
@@ -878,15 +891,15 @@ export const Reports: React.FC = () => {
                             </td>
                             <td className="p-3">
                               <span className="font-bold text-slate-900 block">{item.productName}</span>
-                              <span className="font-mono text-[10px] text-slate-400">{item.sku}</span>
+                              <span className="font-mono text-xs text-slate-400">{item.sku}</span>
                             </td>
                             <td className="p-3 text-center whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                                 item.returnType === 'DAMAGE'
                                   ? 'bg-rose-100 text-rose-800 border border-rose-200/80'
                                   : 'bg-emerald-100 text-emerald-800 border border-emerald-200/80'
                               }`}>
-                                {item.returnType === 'DAMAGE' ? '💥 Damaged' : '✨ Resellable'}
+                                {item.returnType === 'DAMAGE' ? 'Damaged' : 'Resellable'}
                               </span>
                             </td>
                             <td className="p-3 text-center font-mono font-bold text-slate-900">
@@ -949,7 +962,7 @@ export const Reports: React.FC = () => {
               {/* Team 4-Card Summary */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div className="p-4 bg-slate-50/70 border border-slate-200/80 rounded-2xl space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Total Rep Field Sales
                   </span>
                   <div className="flex items-baseline justify-between">
@@ -963,7 +976,7 @@ export const Reports: React.FC = () => {
                 </div>
 
                 <div className="p-4 bg-emerald-50/50 border border-emerald-200/70 rounded-2xl space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">
+                  <span className="text-xs font-bold text-emerald-800 block">
                     Cash Collected
                   </span>
                   <div className="flex items-baseline justify-between">
@@ -977,7 +990,7 @@ export const Reports: React.FC = () => {
                 </div>
 
                 <div className="p-4 bg-amber-50/50 border border-amber-200/70 rounded-2xl space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 block">
+                  <span className="text-xs font-bold text-amber-800 block">
                     Credit Given
                   </span>
                   <div className="flex items-baseline justify-between">
@@ -991,7 +1004,7 @@ export const Reports: React.FC = () => {
                 </div>
 
                 <div className="p-4 bg-blue-50/50 border border-blue-200/70 rounded-2xl space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800 block">
+                  <span className="text-xs font-bold text-blue-800 block">
                     Avg Quota Attainment
                   </span>
                   <div className="flex items-baseline justify-between">
@@ -1032,7 +1045,7 @@ export const Reports: React.FC = () => {
               {/* Rep-Wise Quota Performance Cards */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  <h3 className="text-xs font-bold text-slate-800">
                     Sales Reps Breakdown & Quota Achievement
                   </h3>
                   <span className="text-xs text-slate-400">
@@ -1062,12 +1075,12 @@ export const Reports: React.FC = () => {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-900 text-sm">{r.fullName}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeStyles}`}>
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${badgeStyles}`}>
                                 {badgeLabel}
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
+                              <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md text-xs">
                                 {r.vehicleNumber || 'No Lorry'}
                               </span>
                               <span className="text-slate-400">•</span>
@@ -1078,12 +1091,12 @@ export const Reports: React.FC = () => {
 
                         {/* Period Sales Header */}
                         <div className="flex items-baseline justify-between pt-1">
-                          <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Period Sales</span>
+                          <span className="text-xs text-slate-400 font-bold">Period Sales</span>
                           <div className="text-right">
                             <span className="font-mono font-bold text-slate-900 text-base">
                               {formatMoney(r.periodSales)}
                             </span>
-                            <span className="text-[11px] text-slate-400 block">
+                            <span className="text-xs text-slate-400 block">
                               {r.ordersCount} bills
                             </span>
                           </div>
@@ -1097,7 +1110,7 @@ export const Reports: React.FC = () => {
                               <span className="font-mono font-bold text-slate-800 text-xs">
                                 {r.dailyAchievementPercentage}%
                               </span>
-                              <span className="text-[10px] text-slate-400 ml-1.5">
+                              <span className="text-xs text-slate-400 ml-1.5">
                                 ({formatMoney(r.dailyTarget)})
                               </span>
                             </div>
@@ -1120,7 +1133,7 @@ export const Reports: React.FC = () => {
                               <span className="font-mono font-bold text-slate-800 text-xs">
                                 {r.monthlyAchievementPercentage}%
                               </span>
-                              <span className="text-[10px] text-slate-400 ml-1.5">
+                              <span className="text-xs text-slate-400 ml-1.5">
                                 ({formatMoney(r.monthToDateSales)} / {formatMoney(r.monthlyTarget)})
                               </span>
                             </div>
@@ -1138,21 +1151,21 @@ export const Reports: React.FC = () => {
                         {/* Cash vs Credit Mini Cards */}
                         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-100">
                           <div className="p-2 bg-emerald-50/60 rounded-xl border border-emerald-100/70">
-                            <span className="text-[9px] uppercase font-bold text-emerald-800 block">Cash Sales</span>
+                            <span className="text-xs font-bold text-emerald-800 block">Cash Sales</span>
                             <span className="font-mono font-bold text-emerald-700 text-xs block mt-0.5">
                               {formatMoney(r.periodCash)}
                             </span>
-                            <span className="text-[9px] text-emerald-600 block mt-0.5 font-medium">
+                            <span className="text-xs text-emerald-600 block mt-0.5 font-medium">
                               {Math.round(r.cashRatio)}% Cash
                             </span>
                           </div>
 
                           <div className="p-2 bg-amber-50/60 rounded-xl border border-amber-100/70">
-                            <span className="text-[9px] uppercase font-bold text-amber-800 block">Credit Sales</span>
+                            <span className="text-xs font-bold text-amber-800 block">Credit Sales</span>
                             <span className="font-mono font-bold text-amber-700 text-xs block mt-0.5">
                               {formatMoney(r.periodCredit)}
                             </span>
-                            <span className="text-[9px] text-amber-600 block mt-0.5 font-medium">
+                            <span className="text-xs text-amber-600 block mt-0.5 font-medium">
                               {Math.round(100 - r.cashRatio)}% Credit
                             </span>
                           </div>
@@ -1166,10 +1179,10 @@ export const Reports: React.FC = () => {
               {/* Rep Orders Detailed Ledger Table */}
               <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800">
                     Sales Reps Orders & Invoices Log
                   </span>
-                  <span className="text-[11px] text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                  <span className="text-xs text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                     {repOrders.length} Invoices • {getPresetLabel()}
                   </span>
                 </div>
@@ -1177,7 +1190,7 @@ export const Reports: React.FC = () => {
                 <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
                   <table className="w-full text-left border-collapse text-xs min-w-[840px]">
                     <thead>
-                      <tr className="bg-slate-50/80 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-100">
+                      <tr className="bg-slate-50/80 text-slate-500 text-xs font-bold border-b border-slate-100">
                         <th className="py-3 px-3.5">Bill #</th>
                         <th className="py-3 px-3.5">Date</th>
                         <th className="py-3 px-3.5">Sales Rep</th>
@@ -1202,12 +1215,12 @@ export const Reports: React.FC = () => {
                             <td className="py-3 px-3.5 font-mono font-bold text-slate-900">
                               <div>{ord.orderNumber}</div>
                               {ord.paperBillNumber && (
-                                <div className="text-[10px] text-blue-600 font-normal">Slip #{ord.paperBillNumber}</div>
+                                <div className="text-xs text-blue-600 font-normal">Slip #{ord.paperBillNumber}</div>
                               )}
                             </td>
                             <td className="py-3 px-3.5 text-slate-600">
                               {new Date(ord.createdAt).toLocaleDateString()}
-                              <span className="text-[10px] text-slate-400 block">
+                              <span className="text-xs text-slate-400 block">
                                 {new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </td>
@@ -1216,11 +1229,11 @@ export const Reports: React.FC = () => {
                             </td>
                             <td className="py-3 px-3.5">
                               <span className="font-semibold text-slate-900 block">{ord.customerName}</span>
-                              <span className="text-[10px] font-mono text-slate-400">{ord.customerCode}</span>
+                              <span className="text-xs font-mono text-slate-400">{ord.customerCode}</span>
                             </td>
                             <td className="py-3 px-3.5 text-slate-600">
                               <span className="font-medium text-slate-800 block">{ord.routeName || 'General'}</span>
-                              <span className="text-[10px] text-slate-400">{ord.vehicleNumber || 'Warehouse'}</span>
+                              <span className="text-xs text-slate-400">{ord.vehicleNumber || 'Warehouse'}</span>
                             </td>
                             <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-900">
                               {formatMoney(ord.netTotal)}
@@ -1231,14 +1244,14 @@ export const Reports: React.FC = () => {
                             <td className="py-3 px-3.5">
                               <span className="font-semibold text-slate-700">{ord.paymentMethod}</span>
                               {ord.chequeNumber && (
-                                <span className="text-[10px] text-purple-600 block font-mono">
+                                <span className="text-xs text-purple-600 block font-mono">
                                   #{ord.chequeNumber}
                                 </span>
                               )}
                             </td>
                             <td className="py-3 px-3.5 text-center">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                                   ord.paymentStatus === 'PAID'
                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                                     : 'bg-amber-50 text-amber-700 border border-amber-200/60'
@@ -1253,7 +1266,7 @@ export const Reports: React.FC = () => {
                     </tbody>
                     <tfoot className="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-xs text-slate-900">
                       <tr>
-                        <td colSpan={5} className="py-3.5 px-3.5 uppercase tracking-wider text-slate-600 font-extrabold text-[11px]">
+                        <td colSpan={5} className="py-3.5 px-3.5 text-slate-600 font-extrabold text-xs">
                           Total All Sales Reps Orders
                         </td>
                         <td className="py-3.5 px-3.5 text-right font-mono text-slate-900">
@@ -1262,7 +1275,7 @@ export const Reports: React.FC = () => {
                         <td className="py-3.5 px-3.5 text-right font-mono text-emerald-700 bg-emerald-100/40">
                           {formatMoney(summary.totalRepCash)}
                         </td>
-                        <td colSpan={2} className="py-3.5 px-3.5 text-center font-mono text-[11px] text-slate-700">
+                        <td colSpan={2} className="py-3.5 px-3.5 text-center font-mono text-xs text-slate-700">
                           {Math.round(cashRatio)}% Cash Collected
                         </td>
                       </tr>
@@ -1296,7 +1309,7 @@ export const Reports: React.FC = () => {
                         <span className="font-mono text-xs font-bold text-blue-600 bg-white px-2 py-0.5 rounded-lg border border-slate-200/80 shadow-3xs">
                           {route.code}
                         </span>
-                        <span className="text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                           {route.customerCount} Outlets
                         </span>
                       </div>
@@ -1312,10 +1325,10 @@ export const Reports: React.FC = () => {
                       {/* Total Period Sales Header */}
                       <div className="pt-2 border-t border-slate-200/70 flex items-baseline justify-between">
                         <div>
-                          <span className="text-[10px] text-slate-400 block uppercase font-bold tracking-wider">
+                          <span className="text-xs text-slate-400 block font-bold">
                             Period Sales
                           </span>
-                          <span className="text-[10px] text-slate-400 font-medium">
+                          <span className="text-xs text-slate-400 font-medium">
                             {route.totalBills} {route.totalBills === 1 ? 'bill' : 'bills'}
                           </span>
                         </div>
@@ -1329,18 +1342,18 @@ export const Reports: React.FC = () => {
                         {/* Cash Collected Box */}
                         <div className="p-2.5 bg-emerald-50/70 border border-emerald-200/60 rounded-xl space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] text-emerald-800 font-bold uppercase tracking-wider flex items-center gap-1">
+                            <span className="text-xs text-emerald-800 font-bold flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                               Cash
                             </span>
-                            <span className="text-[10px] font-mono font-bold text-emerald-700">
+                            <span className="text-xs font-mono font-bold text-emerald-700">
                               {Math.round(cashRatio)}%
                             </span>
                           </div>
                           <div className="font-mono font-bold text-emerald-700 text-sm">
                             {formatMoney(route.totalCash)}
                           </div>
-                          <span className="text-[9px] text-emerald-600/80 block font-medium">
+                          <span className="text-xs text-emerald-600/80 block font-medium">
                             Collected cash
                           </span>
                         </div>
@@ -1348,18 +1361,18 @@ export const Reports: React.FC = () => {
                         {/* Credit Given Box */}
                         <div className="p-2.5 bg-amber-50/70 border border-amber-200/60 rounded-xl space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] text-amber-800 font-bold uppercase tracking-wider flex items-center gap-1">
+                            <span className="text-xs text-amber-800 font-bold flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                               Credit
                             </span>
-                            <span className="text-[10px] font-mono font-bold text-amber-700">
+                            <span className="text-xs font-mono font-bold text-amber-700">
                               {Math.round(creditRatio)}%
                             </span>
                           </div>
                           <div className="font-mono font-bold text-amber-700 text-sm">
                             {formatMoney(route.totalCredit)}
                           </div>
-                          <span className="text-[9px] text-amber-600/80 block font-medium">
+                          <span className="text-xs text-amber-600/80 block font-medium">
                             Pending credit
                           </span>
                         </div>
@@ -1388,16 +1401,16 @@ export const Reports: React.FC = () => {
               {/* Route Breakdown & Settlement Audit Table */}
               <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800">
                     Route-Wise Cash & Credit Settlement Audit
                   </span>
-                  <span className="text-[11px] text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                  <span className="text-xs text-slate-500 font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                     {getPresetLabel()}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+                    <thead className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-400">
                       <tr>
                         <th className="py-3 px-4">Route</th>
                         <th className="py-3 px-4">Lorry / Driver</th>
@@ -1420,7 +1433,7 @@ export const Reports: React.FC = () => {
                             </td>
                             <td className="py-3 px-4">
                               <span className="font-bold text-slate-800 block">{route.lorry?.vehicleNumber || 'Unassigned'}</span>
-                              <span className="text-[11px] text-slate-400">{route.lorry?.driverName || 'No driver assigned'}</span>
+                              <span className="text-xs text-slate-400">{route.lorry?.driverName || 'No driver assigned'}</span>
                             </td>
                             <td className="py-3 px-3 text-center font-mono">{route.customerCount}</td>
                             <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">{route.totalBills}</td>
@@ -1434,7 +1447,7 @@ export const Reports: React.FC = () => {
                               {formatMoney(route.totalCredit)}
                             </td>
                             <td className="py-3 px-4 text-center">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                                 cashRatio >= 99
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                                   : cashRatio >= 50
@@ -1450,7 +1463,7 @@ export const Reports: React.FC = () => {
                     </tbody>
                     <tfoot className="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-xs text-slate-900">
                       <tr>
-                        <td colSpan={2} className="py-3.5 px-4 uppercase tracking-wider text-slate-600 font-extrabold text-[11px]">
+                        <td colSpan={2} className="py-3.5 px-4 text-slate-600 font-extrabold text-xs">
                           All Routes Total
                         </td>
                         <td className="py-3.5 px-3 text-center font-mono text-slate-600">
@@ -1487,19 +1500,19 @@ export const Reports: React.FC = () => {
           <div className="space-y-4 sm:space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 bg-slate-50/70 p-4 sm:p-6 rounded-2xl border border-slate-100">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-0.5 sm:mb-1">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5 sm:mb-1">
                   Total Bills ({getPresetLabel()})
                 </span>
                 <span className="text-xl sm:text-2xl font-bold text-slate-900">{salesData.ordersCount}</span>
               </div>
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-0.5 sm:mb-1">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5 sm:mb-1">
                   Gross Subtotal
                 </span>
                 <span className="text-xl sm:text-2xl font-bold text-slate-900 font-mono">{formatMoney(salesData.totalGross)}</span>
               </div>
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-0.5 sm:mb-1">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5 sm:mb-1">
                   Net Dispatched Sales
                 </span>
                 <span className="text-xl sm:text-2xl font-bold text-emerald-700 font-mono">{formatMoney(salesData.totalNet)}</span>
@@ -1509,7 +1522,7 @@ export const Reports: React.FC = () => {
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left border-collapse text-sm min-w-[720px]">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+                  <tr className="bg-slate-50 text-slate-500 text-xs font-bold border-b border-slate-100">
                     <th className="py-3 px-3.5">Bill #</th>
                     <th className="py-3 px-3.5">Paper Slip</th>
                     <th className="py-3 px-3.5">Lorry</th>
@@ -1556,7 +1569,7 @@ export const Reports: React.FC = () => {
           <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
             <table className="w-full text-left border-collapse text-sm min-w-[720px]">
               <thead>
-                <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+                <tr className="bg-slate-50 text-slate-500 text-xs font-bold border-b border-slate-100">
                   <th className="py-3 px-3.5">Timestamp</th>
                   <th className="py-3 px-3.5">SKU</th>
                   <th className="py-3 px-3.5">Product Name</th>
@@ -1614,7 +1627,7 @@ export const Reports: React.FC = () => {
           <div className="space-y-4 sm:space-y-6">
             <div className="bg-slate-50/80 p-4 sm:p-6 rounded-2xl border border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-0.5 sm:mb-1">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5 sm:mb-1">
                   Total Outstanding Receivables Across All Accounts
                 </span>
                 <span className="text-2xl sm:text-3xl font-bold text-slate-900 font-mono">
@@ -1629,7 +1642,7 @@ export const Reports: React.FC = () => {
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left border-collapse text-xs min-w-[700px]">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-wider border-b border-slate-100">
+                  <tr className="bg-slate-50 text-slate-400 text-xs font-bold border-b border-slate-100">
                     <th className="p-3">Client Code</th>
                     <th className="p-3">Client Name</th>
                     <th className="p-3">Assigned Route</th>

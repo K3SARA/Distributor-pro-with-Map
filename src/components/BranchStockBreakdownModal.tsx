@@ -84,7 +84,7 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
               <h3 className="text-sm font-bold text-slate-900 leading-snug">
                 {distributor.name}
               </h3>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 {distributor.city ? `${distributor.city} • ` : ''}Warehouse Stock Breakdown
               </p>
             </div>
@@ -103,21 +103,21 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
         {/* 2. Quick Summary Strip */}
         <div className="px-5 py-3 bg-white border-b border-slate-100 grid grid-cols-3 gap-2 text-center text-xs">
           <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] text-slate-400 font-semibold block uppercase">Total Units</span>
+            <span className="text-xs text-slate-400 font-semibold block">Total Units</span>
             <span className="text-sm font-black text-slate-900 font-mono">
-              {summary ? summary.totalUnits : 0} <span className="text-[10px] font-normal text-slate-500">units</span>
+              {summary ? summary.totalUnits : 0} <span className="text-xs font-normal text-slate-500">units</span>
             </span>
           </div>
 
           <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] text-slate-400 font-semibold block uppercase">Stock Valuation</span>
+            <span className="text-xs text-slate-400 font-semibold block">Stock Valuation</span>
             <span className="text-sm font-black text-blue-700 font-mono">
               {formatMoney(summary ? summary.totalValuation : 0)}
             </span>
           </div>
 
           <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] text-slate-400 font-semibold block uppercase">Active SKUs</span>
+            <span className="text-xs text-slate-400 font-semibold block">Active SKUs</span>
             <span className="text-sm font-black text-slate-900 font-mono">
               {items.filter(i => i.stockQuantity > 0).length} / {items.length}
             </span>
@@ -134,7 +134,7 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Filter by product name, SKU, or category..."
-                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
+                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-[#94a3b8] focus:outline-none focus:border-blue-500 focus:bg-white transition"
               />
             </div>
           </div>
@@ -151,7 +151,7 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
             <div className="py-12 text-center text-slate-400 space-y-1">
               <Package className="w-8 h-8 mx-auto text-slate-300" />
               <p className="text-xs font-bold text-slate-600">No products found</p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-xs text-slate-400">
                 {items.length === 0
                   ? 'This distributor warehouse currently has no assigned products.'
                   : 'No products match your search query.'}
@@ -176,11 +176,11 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
                         <span className="font-bold text-xs text-slate-900 truncate">
                           {item.name}
                         </span>
-                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
+                        <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
                           {item.sku}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
+                      <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
                         <span>{item.category}</span>
                         <span>•</span>
                         <span>{formatMoney(item.unitPrice)} / {item.unit}</span>
@@ -191,10 +191,10 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
                   {/* Quantity & Status Badge */}
                   <div className="text-right shrink-0">
                     <span className="font-mono font-black text-sm text-slate-900 block">
-                      {item.stockQuantity} <span className="text-[10px] font-normal text-slate-500">{item.unit || 'units'}</span>
+                      {item.stockQuantity} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-bold mt-0.5 ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-xs font-bold mt-0.5 ${
                         !inStock
                           ? 'bg-rose-50 text-rose-700 border border-rose-200'
                           : isLow
@@ -223,7 +223,7 @@ export const BranchStockBreakdownModal: React.FC<BranchStockBreakdownModalProps>
 
         {/* 5. Modal Footer */}
         <div className="p-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs">
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-xs text-slate-400 font-mono">
             Synced with {distributor.code} ledger
           </span>
           <button

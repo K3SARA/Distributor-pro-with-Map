@@ -87,7 +87,7 @@ const AttendanceCalendarModal: React.FC<Props> = ({ employee, onClose }) => {
             </div>
             <div className="min-w-0">
               <h2 className="font-bold text-slate-900 text-base truncate">{employee.fullName}</h2>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-xs text-slate-500 truncate">
                 {employee.employeeNumber} &bull; {employee.designation}
                 {data?.autoTracked && (
                   <span className="inline-flex items-center gap-1 ml-2 text-emerald-700 font-semibold">
@@ -131,7 +131,7 @@ const AttendanceCalendarModal: React.FC<Props> = ({ employee, onClose }) => {
               ].map((t) => (
                 <div key={t.label} className="bg-slate-50 border border-slate-200/80 rounded-2xl py-2.5">
                   <div className={`text-xl font-bold ${t.cls}`}>{t.value}</div>
-                  <div className="text-[10.5px] text-slate-500 font-medium">{t.label}</div>
+                  <div className="text-xs text-slate-500 font-medium">{t.label}</div>
                 </div>
               ))}
             </div>
@@ -149,7 +149,7 @@ const AttendanceCalendarModal: React.FC<Props> = ({ employee, onClose }) => {
               {/* Calendar grid */}
               <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                 {WEEKDAYS.map((w, i) => (
-                  <div key={w} className={`text-center text-[11px] font-bold uppercase tracking-wider py-1 ${i === 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+                  <div key={w} className={`text-center text-xs font-bold py-1 ${i === 0 ? 'text-rose-400' : 'text-slate-400'}`}>
                     {w}
                   </div>
                 ))}
@@ -168,20 +168,20 @@ const AttendanceCalendarModal: React.FC<Props> = ({ employee, onClose }) => {
                         <span className={`text-sm sm:text-base font-bold ${d.state === 'FUTURE' || d.state === 'BEFORE_JOIN' ? 'text-slate-300' : 'text-slate-800'}`}>
                           {dayNum}
                         </span>
-                        {isToday && <span className="text-[9px] font-bold text-[#C59B27] uppercase">Today</span>}
+                        {isToday && <span className="text-xs font-bold text-[#C59B27]">Today</span>}
                       </div>
                       {st.badge && st.label && (
-                        <span className={`self-start px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10.5px] font-bold leading-tight ${st.badge}`}>
+                        <span className={`self-start px-1.5 py-0.5 rounded-md text-xs sm:text-xs font-bold leading-tight ${st.badge}`}>
                           {st.label}
                         </span>
                       )}
                       {(d.checkInTime || d.checkOutTime) && (
-                        <div className="text-[10px] sm:text-[11px] font-mono text-slate-700 leading-tight">
+                        <div className="text-xs sm:text-xs font-mono text-slate-700 leading-tight">
                           {d.checkInTime || '--:--'}–{d.checkOutTime || <span className="text-amber-600">on</span>}
                         </div>
                       )}
                       {(d.dutyHours > 0 || d.otHours > 0) && (
-                        <div className="text-[10px] text-slate-500 leading-tight">
+                        <div className="text-xs text-slate-500 leading-tight">
                           {d.dutyHours > 0 && `${d.dutyHours.toFixed(1)}h`}
                           {d.otHours > 0 && <span className="text-[#0E5530] font-bold"> +{d.otHours}h OT</span>}
                         </div>
@@ -192,7 +192,7 @@ const AttendanceCalendarModal: React.FC<Props> = ({ employee, onClose }) => {
               </div>
 
               {/* Legend */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500 pt-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 pt-1">
                 {['PRESENT', 'HALF_DAY', 'ABSENT', 'LEAVE', data.autoTracked ? 'AWAITING' : 'UNMARKED', 'DAY_OFF'].map((k) => (
                   <span key={k} className="inline-flex items-center gap-1.5">
                     <span className={`w-3 h-3 rounded border ${STATES[k].cell}`} />

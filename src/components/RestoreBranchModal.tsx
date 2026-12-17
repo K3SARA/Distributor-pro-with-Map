@@ -117,7 +117,7 @@ export const RestoreBranchModal: React.FC<{ myBranchId?: string | null; onClose:
             </div>
           )}
 
-          <ul className="text-[11px] text-slate-500 list-disc pl-4 space-y-0.5">
+          <ul className="text-xs text-slate-500 list-disc pl-4 space-y-0.5">
             <li>Logins are not changed. A login that was deleted since comes back with a new password, which you then set.</li>
             <li>Shop order links are not restored; make new ones from Customers.</li>
             <li>Your orders to head office and their dispatches are left as they are now.</li>

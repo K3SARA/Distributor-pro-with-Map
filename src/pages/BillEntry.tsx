@@ -613,7 +613,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
       const totalAvailable = (itemInfo?.stock || 0) + (itemInfo?.freeStock || 0);
       if (!itemInfo || totalAvailable < totalUnits) {
         setErrorMessage(
-          `Insufficient ${billMode === 'LORRY' ? `stock on Lorry ${selectedLorry?.vehicleNumber}` : 'Central Warehouse stock'} for "${itemInfo?.name || 'Selected Item'}". Only ${itemInfo?.stock || 0} paid + ${itemInfo?.freeStock || 0} free (${totalAvailable} total) units available, bill requires ${line.quantity} sold + ${line.freeQuantity || 0} free (${totalUnits} total).`
+          `Insufficient ${billMode === 'LORRY' ? `stock on Lorry ${selectedLorry?.vehicleNumber}` : 'branch warehouse stock'} for "${itemInfo?.name || 'Selected Item'}". Only ${itemInfo?.stock || 0} paid + ${itemInfo?.freeStock || 0} free (${totalAvailable} total) units available, bill requires ${line.quantity} sold + ${line.freeQuantity || 0} free (${totalUnits} total).`
         );
         return;
       }
@@ -727,7 +727,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
         const settleNote = previousBillsPayload ? ` + Cleared Prev Bill (${formatMoney(previousBillsPayload[0].amount)})` : '';
         const returnNote = returnAmount > 0 ? ` (Deducted ${totalReturnUnits} returned units: -${formatMoney(returnAmount)})` : '';
         setSuccessMessage(
-          `Counter Bill #${paperBillNumber || createdOrder.orderNumber} successfully saved for ${customerDisplayName}! (${totalBilledUnits} paid + ${totalFreeUnits} free units deducted from Central Warehouse)${returnNote}${settleNote}`
+          `Counter Bill #${paperBillNumber || createdOrder.orderNumber} successfully saved for ${customerDisplayName}! (${totalBilledUnits} paid + ${totalFreeUnits} free units taken from the branch warehouse)${returnNote}${settleNote}`
         );
       }
 
@@ -763,15 +763,15 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <Receipt className="w-4 h-4" />
-            <span>Billing Operations</span>
+            <span>Step 3</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Sales Bill Entry
+            Office Bill Entry
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Issue sales bills for driver lorry deliveries or direct walk-in / counter customers.
+            Type in a driver's paper bill, or bill a customer at the office counter.
           </p>
         </div>
 
@@ -796,8 +796,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
         >
           <Truck className="w-4.5 h-4.5 shrink-0" />
           <div className="text-left">
-            <div className="leading-tight">🚚 Lorry Route Delivery Bill</div>
-            <div className="text-[10px] font-normal text-slate-400">Driver paper slip entry • Deducts from lorry floating stock</div>
+            <div className="leading-tight">Lorry bill</div>
+            <div className="text-xs font-normal text-slate-500">From a driver's paper bill. Takes stock from the lorry.</div>
           </div>
         </button>
 
@@ -812,8 +812,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
         >
           <Building2 className="w-4.5 h-4.5 shrink-0" />
           <div className="text-left">
-            <div className="leading-tight">🏢 Walk-in / Counter Direct Sale</div>
-            <div className="text-[10px] font-normal text-slate-400">Warehouse direct desk sale • Deducts directly from central warehouse</div>
+            <div className="leading-tight">Counter sale</div>
+            <div className="text-xs font-normal text-slate-500">A customer buying at the office. Takes stock from the warehouse.</div>
           </div>
         </button>
       </div>
@@ -841,13 +841,13 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                Active Driver Lorry
+              <span className="text-xs font-bold text-slate-500 block">
+                Lorry
               </span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-sm font-bold text-slate-900">{selectedLorry?.vehicleNumber}</span>
                 <span className="text-xs text-slate-500">• {selectedLorry?.driverName}</span>
-                <span className="text-xs text-blue-600 font-semibold truncate">({selectedLorry?.route?.name || 'No Route'})</span>
+                <span className="text-xs text-blue-600 font-semibold truncate">({selectedLorry?.route?.name || 'No route'})</span>
               </div>
             </div>
           </div>
@@ -878,11 +878,11 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block">
-              Direct Warehouse Sales Counter
+            <span className="text-xs font-bold text-emerald-800 block">
+              Counter sale
             </span>
             <p className="text-xs text-emerald-700">
-              Items billed here are issued on-the-spot and deducted directly from the Central Warehouse stock (no lorry loading required).
+              Goods come straight from your branch warehouse. No lorry needed.
             </p>
           </div>
         </div>
@@ -898,24 +898,15 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 uppercase tracking-wider">
-                {billMode === 'LORRY' ? 'Paper Bill Slip Details' : 'Walk-in Counter Sale Details'}
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                Bill details
               </h2>
               <p className="text-xs text-slate-600 font-medium">
-                {billMode === 'LORRY' ? 'Enter paper bill slip details from driver lorry route' : 'Direct on-the-spot warehouse sales counter bill'}
+                {billMode === 'LORRY' ? "Copy the details from the driver's paper bill." : 'Bill a customer at the office counter.'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={addReturnRow}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-colors text-amber-900 bg-amber-100 hover:bg-amber-200/80 border border-amber-300 cursor-pointer shadow-2xs"
-              title="Add Returned or Damaged goods to deduct from bill total"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>+ Return / Damage</span>
-            </button>
             <button
               type="button"
               onClick={addItemRow}
@@ -925,7 +916,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   : 'text-white bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
               }`}
             >
-              <Plus className="w-4 h-4" /> <span>Add Item Line</span>
+              <Plus className="w-4 h-4" /> <span>Add product</span>
             </button>
           </div>
         </div>
@@ -934,8 +925,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             {/* Top row: Paper Bill Number & Customer Selection */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
-                  {billMode === 'LORRY' ? "Driver's Paper Bill # (Slip / Invoice No)" : 'Office / Counter Receipt # (Optional)'}
+                <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                  {billMode === 'LORRY' ? 'Paper bill number' : 'Receipt number (optional)'}
                 </label>
                 <input
                   type="text"
@@ -948,17 +939,17 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                    {billMode === 'LORRY' ? 'Retail Customer / Outlet *' : 'Customer Account *'}
+                  <label className="text-xs font-bold text-slate-700 block">
+                    {billMode === 'LORRY' ? 'Shop *' : 'Customer *'}
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowAddCustomerModal(true)}
-                    className="text-[11px] font-bold text-blue-700 hover:text-blue-800 flex items-center gap-1 cursor-pointer transition"
-                    title="Register New Customer"
+                    className="text-xs font-bold text-blue-700 hover:text-blue-800 flex items-center gap-1 cursor-pointer transition"
+                    title="Add a new shop"
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>New Customer</span>
+                    <span>New shop</span>
                   </button>
                 </div>
                 <select
@@ -969,7 +960,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 >
                   {billMode === 'WALK_IN' ? (
                     <>
-                      <option value="walk-in">⚡ Walk-in / Cash Customer (Direct Counter)</option>
+                      <option value="walk-in">Walk-in / Cash Customer (Direct Counter)</option>
                       <optgroup label="Registered Account Holders (Visiting Counter)">
                         {customers.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -980,7 +971,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     </>
                   ) : (
                     <>
-                      <option value="">-- Choose Retail Customer --</option>
+                      <option value="">Choose a shop</option>
                       {routeCustomers.length > 0 && (
                         <optgroup label={`Route Customers (${selectedLorry?.route?.name || 'Route'})`}>
                           {routeCustomers.map((c) => (
@@ -1008,7 +999,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             {/* Customer Credit Risk & Aging Summary */}
             {selectedCustomer && selectedCustomer.creditRisk && (
               <div className="animate-fadeIn">
-                <CustomerAgingCard creditRisk={selectedCustomer.creditRisk} currency={formatMoney(0).split(' ')[0]} />
+                <CustomerAgingCard creditRisk={selectedCustomer.creditRisk} currency={formatMoney(0).split(/[\s\u00A0]/)[0]} />
               </div>
             )}
 
@@ -1027,7 +1018,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 <div className="p-3.5 bg-amber-50/70 border border-amber-200/90 rounded-2xl animate-fadeIn space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 uppercase tracking-wide">
+                      <span className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 tracking-wide">
                         Bill-To-Bill Knock-off
                       </span>
                       <span className="text-xs font-bold text-slate-800">
@@ -1062,14 +1053,14 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                           Due: {formatMoney(dueAmount)}
                         </span>
                         {firstBill.daysOpen !== undefined && (
-                          <span className="text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-medium">
+                          <span className="text-xs text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-medium">
                             {firstBill.daysOpen === 0 ? 'Today' : `${firstBill.daysOpen}d ago`}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] font-semibold text-slate-600">Settle Amount:</span>
+                        <span className="text-xs font-semibold text-slate-600">Settle Amount:</span>
                         <div className="relative w-28">
                           <input
                             type="number"
@@ -1092,7 +1083,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             {billMode === 'WALK_IN' && selectedCustomerId === 'walk-in' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-emerald-50/50 border border-emerald-100 rounded-2xl">
                 <div>
-                  <label className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-emerald-800 block mb-1">
                     Walk-in Customer Name (Optional)
                   </label>
                   <input
@@ -1104,7 +1095,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-emerald-800 block mb-1">
                     Contact Phone (Optional)
                   </label>
                   <input
@@ -1121,8 +1112,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             {/* Bill Line Items Table */}
             <div className="space-y-2 pt-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                  {billMode === 'LORRY' ? 'Items Sold From Lorry Stock' : 'Items Sold From Central Warehouse Stock'}
+                <span className="text-xs font-bold text-slate-500 block">
+                  Products sold
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -1140,8 +1131,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               {availableItems.length === 0 ? (
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs sm:text-sm text-amber-800">
                   {billMode === 'LORRY'
-                    ? '⚠️ This lorry has no floating stock loaded. Please perform a Morning Lorry Loading first.'
-                    : '⚠️ Central Warehouse has 0 items in stock.'}
+                    ? 'This lorry has no stock yet. Load it first in Morning Lorry Load.'
+                    : 'Your branch warehouse has no stock.'}
                 </div>
               ) : (
                 billItems.map((item, index) => {
@@ -1159,8 +1150,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     >
                       {/* Product Selector */}
                       <div className="flex-1 w-full min-w-0">
-                        <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                          Product &amp; Floating Stock
+                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                          Product &amp; stock left
                         </label>
                         <select
                           value={item.productId}
@@ -1186,7 +1177,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
                         {/* Paid Qty */}
                         <div className="w-20 sm:w-22">
-                          <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-wider text-center mb-1">
+                          <label className="block text-xs font-bold text-slate-600 text-center mb-1">
                             Paid Qty
                           </label>
                           <input
@@ -1204,7 +1195,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
                         {/* Free Issue Qty */}
                         <div className="w-20 sm:w-22 relative">
-                          <label className="block text-[9px] font-bold text-emerald-800 uppercase tracking-wider text-center mb-1">
+                          <label className="block text-xs font-bold text-emerald-800 text-center mb-1">
                             Free Qty
                           </label>
                           <input
@@ -1218,7 +1209,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                             className="w-full bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl px-2 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center shadow-2xs"
                           />
                           {hasScheme && (item.quantity ?? 0) > 0 ? (
-                            <span className="hidden sm:inline-block absolute top-0 right-1 px-1 bg-emerald-600 text-[8px] font-bold text-white rounded shadow-2xs">
+                            <span className="hidden sm:inline-block absolute top-0 right-1 px-1 bg-emerald-600 text-xs font-bold text-white rounded shadow-2xs">
                               Auto
                             </span>
                           ) : null}
@@ -1226,14 +1217,14 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
                         {/* Item Discount */}
                         <div className="w-28 sm:w-32">
-                          <label className="block text-[9px] font-bold text-amber-700 uppercase tracking-wider text-center mb-1">
+                          <label className="block text-xs font-bold text-amber-700 text-center mb-1">
                             Item Disc
                           </label>
                           <div className="flex items-center bg-white border border-slate-300 rounded-xl p-0.5 shadow-2xs focus-within:ring-2 focus-within:ring-amber-400">
                             <button
                               type="button"
                               onClick={() => updateItemDiscountType(index, item.discountType === 'Rs' ? '%' : 'Rs')}
-                              className={`px-1.5 py-1 text-[10px] font-bold rounded-lg transition cursor-pointer ${
+                              className={`px-1.5 py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
                                 item.discountType === 'Rs'
                                   ? 'bg-amber-500 text-white shadow-2xs'
                                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -1255,14 +1246,14 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
                         {/* Line Total */}
                         <div className="w-24 sm:w-28 text-right pr-1">
-                          <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-wider text-right mb-1">
+                          <label className="block text-xs font-bold text-slate-600 text-right mb-1">
                             Line Total
                           </label>
                           <div className="font-mono text-xs font-bold text-slate-900 py-1">
                             {formatMoney(lineTotal)}
                           </div>
                           {itemDiscount > 0 && (
-                            <div className="text-[10px] font-mono font-semibold text-amber-600">
+                            <div className="text-xs font-mono font-semibold text-amber-600">
                               -{formatMoney(itemDiscount)}
                             </div>
                           )}
@@ -1291,11 +1282,11 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <RotateCcw className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Customer Returns / Damage Goods (Credit Deduction)
+                  <span className="text-xs font-bold text-slate-700">
+                    Returns and damaged goods (taken off the bill)
                   </span>
                   {returnItems.length > 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                       {returnItems.length} {returnItems.length === 1 ? 'item' : 'items'}
                     </span>
                   )}
@@ -1305,7 +1296,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   onClick={addReturnRow}
                   className="text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1 rounded-xl transition flex items-center gap-1 border border-amber-200/60"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Return / Damage
+                  <Plus className="w-3.5 h-3.5" /> Add return
                 </button>
               </div>
 
@@ -1325,14 +1316,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
 
               {returnItems.length === 0 ? (
                 <div className="p-3 bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl flex items-center justify-between text-xs text-slate-500">
-                  <span>No returned or damaged items added for this bill.</span>
-                  <button
-                    type="button"
-                    onClick={addReturnRow}
-                    className="text-xs text-amber-700 font-semibold hover:underline"
-                  >
-                    + Add Return / Damage
-                  </button>
+                  <span>No returns on this bill.</span>
                 </div>
               ) : (
                 returnItems.map((ret, index) => {
@@ -1352,8 +1336,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                           onChange={(e) => updateReturnRow(index, 'returnType', e.target.value as any)}
                           className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-2 text-xs font-bold text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
                         >
-                          <option value="DAMAGE">💥 Damaged / Expired</option>
-                          <option value="RESALE">✨ Good Condition</option>
+                          <option value="DAMAGE">Damaged / Expired</option>
+                          <option value="RESALE">Good Condition</option>
                         </select>
                       </div>
 
@@ -1444,7 +1428,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             <div className="p-4.5 bg-slate-100/95 border border-slate-300 rounded-2xl space-y-4 shadow-2xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
                     Payment Method
                   </label>
                   <select
@@ -1458,7 +1442,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     }}
                     className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
                   >
-                    <option value="CASH">Cash Payment</option>
+                    <option value="CASH">Cash</option>
                     <option value="CREDIT">Credit (Pay Later)</option>
                     <option value="CHEQUE">Cheque</option>
                   </select>
@@ -1475,7 +1459,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                             <span className="font-bold text-emerald-900 block leading-tight">
                               Credit Stop Override Authorized
                             </span>
-                            <span className="text-[10px] text-emerald-700">
+                            <span className="text-xs text-emerald-700">
                               Authorized by {authorizedByName || 'Admin Master PIN'}
                             </span>
                           </div>
@@ -1486,7 +1470,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                             setAdminOverridePasscode(null);
                             setAuthorizedByName(null);
                           }}
-                          className="text-[10px] text-emerald-800 hover:text-emerald-950 font-bold underline bg-white/60 px-2 py-1 rounded-md"
+                          className="text-xs text-emerald-800 hover:text-emerald-950 font-bold underline bg-white/60 px-2 py-1 rounded-md"
                         >
                           Revoke
                         </button>
@@ -1499,7 +1483,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                             <span className="font-bold text-rose-900 block leading-tight">
                               Hard Credit Stop Active
                             </span>
-                            <span className="text-[11px] text-rose-700 block truncate">
+                            <span className="text-xs text-rose-700 block truncate">
                               {selectedCustomer?.creditRisk?.blockReason || 'Customer has bills >30 days overdue. Admin PIN required.'}
                             </span>
                           </div>
@@ -1517,8 +1501,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 )}
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
-                    Cash Received ({formatMoney(0).split(' ')[0]})
+                  <label className="text-xs font-bold text-slate-500 block mb-1.5">
+                    Cash Received ({formatMoney(0).split(/[\s\u00A0]/)[0]})
                   </label>
                   <input
                     type="number"
@@ -1531,8 +1515,8 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
-                    Credit / Balance Unpaid
+                  <label className="text-xs font-bold text-slate-500 block mb-1.5">
+                    Left unpaid (credit)
                   </label>
                   <div className="px-3.5 py-2.5 bg-slate-100 rounded-xl text-sm font-mono font-bold text-rose-600">
                     {formatMoney(Math.max(0, netTotal - (parseFloat(cashReceived) || 0)))}
@@ -1546,9 +1530,9 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-blue-600" />
-                      Cheque Information (Tracked in Admin Cheque Management)
+                      Cheque details (tracked under Cheques)
                     </span>
-                    <span className="text-[11px] font-semibold text-blue-600 bg-white px-2.5 py-0.5 rounded-md border border-blue-200">
+                    <span className="text-xs font-semibold text-blue-600 bg-white px-2.5 py-0.5 rounded-md border border-blue-200">
                       Auto-allocated to Cheque Registry
                     </span>
                   </div>
@@ -1615,7 +1599,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional remarks, customer notes, receipt reference..."
+                  placeholder="Notes (optional)"
                   className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1631,12 +1615,12 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-slate-900">Total Bill Discount</span>
                     {selectedCustomer?.discountPercentage && selectedCustomer.discountPercentage > 0 && !billDiscountManual && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">
                         Customer Default {selectedCustomer.discountPercentage}%
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500">Apply overall percentage or flat rupee discount to this invoice</span>
+                  <span className="text-xs text-slate-500">Apply overall percentage or flat rupee discount to this invoice</span>
                 </div>
               </div>
 
@@ -1698,7 +1682,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
             <div className="pt-4 border-t border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-4 p-4.5 bg-slate-100/95 border border-slate-300 rounded-2xl shadow-2xs">
               <div className="flex flex-wrap items-center gap-4 sm:gap-6">
                 <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Units Outflow
                   </span>
                   <span className="text-sm font-mono font-semibold text-slate-700">
@@ -1707,7 +1691,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Subtotal
                   </span>
                   <span className="text-sm font-mono font-semibold text-slate-600">
@@ -1716,7 +1700,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 </div>
                 {totalItemDiscounts > 0 && (
                   <div>
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Item Discounts
                     </span>
                     <span className="text-sm font-mono font-semibold text-amber-600">
@@ -1726,7 +1710,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 )}
                 {billDiscountAmount > 0 && (
                   <div>
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Bill Discount ({billDiscountPercentage.toFixed(1)}%)
                     </span>
                     <span className="text-sm font-mono font-semibold text-emerald-600">
@@ -1736,7 +1720,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                 )}
                 {returnAmount > 0 && (
                   <div>
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Returns / Damages
                     </span>
                     <span className="text-sm font-mono font-semibold text-rose-600">
@@ -1745,7 +1729,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   </div>
                 )}
                 <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Bill Net Total
                   </span>
                   <span className="text-xl sm:text-2xl font-bold text-blue-600 font-mono">
@@ -1794,7 +1778,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h3 className="text-sm font-bold text-slate-900">
               Recent Bills Recorded
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -1806,7 +1790,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <tr className="border-b border-slate-100 text-xs font-bold text-slate-500">
                 <th className="py-3 px-3.5">System Bill #</th>
                 <th className="py-3 px-3.5">Paper / Receipt #</th>
                 <th className="py-3 px-3.5">Channel / Source</th>
@@ -1844,7 +1828,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                   </td>
                   <td className="py-3.5 px-3.5">
                     <span
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                         order.paymentStatus === 'PAID'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                           : order.paymentStatus === 'PARTIAL'
@@ -1912,7 +1896,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               <li>• This can't be undone.</li>
             </ul>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Reason</label>
+              <label className="text-xs font-bold text-slate-500 block">Reason</label>
               <input
                 type="text"
                 value={cancelReason}
@@ -1922,7 +1906,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Admin PIN</label>
+              <label className="text-xs font-bold text-slate-500 block">Admin PIN</label>
               <input
                 type="password"
                 inputMode="numeric"
@@ -1959,10 +1943,10 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
               {billMode === 'LORRY' ? <Truck className="w-5 h-5" /> : <Building2 className="w-5 h-5" />}
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 {billMode === 'LORRY'
                   ? `Stock Left in ${selectedLorry?.vehicleNumber || 'Lorry'}`
-                  : 'Central Warehouse Stock'}
+                  : 'Branch warehouse stock'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 {billMode === 'LORRY'
@@ -1988,9 +1972,9 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     {item.name}
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="font-mono text-[11px] text-slate-500 font-semibold">{formatMoney(item.unitPrice)}</span>
+                    <span className="font-mono text-xs text-slate-500 font-semibold">{formatMoney(item.unitPrice)}</span>
                     {item.freeRatioBuy && item.freeRatioBuy > 0 && item.freeRatioGet ? (
-                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200/60">
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200/60">
                         Buy {item.freeRatioBuy}+{item.freeRatioGet}
                       </span>
                     ) : null}
@@ -2001,7 +1985,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
                     {item.stock} {item.unit}
                   </span>
                   {item.freeStock > 0 && (
-                    <span className="text-[10px] font-mono font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md mt-1 border border-emerald-200/60">
+                    <span className="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md mt-1 border border-emerald-200/60">
                       +{item.freeStock} Free
                     </span>
                   )}
@@ -2062,7 +2046,7 @@ export const BillEntry: React.FC<BillEntryProps> = ({ onViewInvoice }) => {
           setPaymentMethod('CHEQUE');
           setShowAdminPasscodeModal(false);
         }}
-        currency={formatMoney(0).split(' ')[0]}
+        currency={formatMoney(0).split(/[\s\u00A0]/)[0]}
       />
     </div>
   );

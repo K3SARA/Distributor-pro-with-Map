@@ -103,12 +103,12 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
           <div className="p-3.5 bg-rose-50 border border-rose-200/80 rounded-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[10px] font-bold text-rose-500 font-mono uppercase tracking-wider block">
+                <span className="text-xs font-bold text-rose-500 font-mono uppercase tracking-wider block">
                   Customer
                 </span>
                 <h4 className="font-bold text-sm text-slate-900">{customer.name}</h4>
                 {customer.code && (
-                  <span className="text-[11px] text-slate-500 font-mono">{customer.code}</span>
+                  <span className="text-xs text-slate-500 font-mono">{customer.code}</span>
                 )}
               </div>
               {aging && aging.oldestUnpaidDays > 0 && (
@@ -135,7 +135,7 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
 
           {/* Quick Alternative: Switch to Cash / Cheque */}
           <div>
-            <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 block mb-2">
+            <span className="text-xs font-bold text-slate-400 block mb-2">
               Recommended: Collect Cash Instead (No PIN Required)
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -171,7 +171,7 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
           {/* Divider */}
           <div className="relative flex py-1 items-center">
             <div className="flex-grow border-t border-slate-200"></div>
-            <span className="flex-shrink mx-3 text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+            <span className="flex-shrink mx-3 text-slate-400 text-xs font-bold">
               Or Enter Admin Passcode
             </span>
             <div className="flex-grow border-t border-slate-200"></div>
@@ -222,7 +222,7 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="h-11 sm:h-12 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-500 font-bold text-xs uppercase tracking-wider rounded-2xl transition cursor-pointer"
+                  className="h-11 sm:h-12 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-500 font-bold text-xs rounded-2xl transition cursor-pointer"
                 >
                   Clear
                 </button>
@@ -265,7 +265,7 @@ export const AdminPasscodeModal: React.FC<AdminPasscodeModalProps> = ({
             </div>
           </form>
 
-          <p className="text-[11px] text-slate-400 text-center">
+          <p className="text-xs text-slate-400 text-center">
             Enter the credit-override PIN set by your administrator. Admin passwords are also accepted.
           </p>
         </div>

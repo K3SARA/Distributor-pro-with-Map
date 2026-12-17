@@ -1389,7 +1389,7 @@ async function getOrLinkRepEmployee(userId?: string, _lorryId?: string) {
   await syncFleetAndRepsToEmployees();
   const synced = await prisma.employee.findFirst({ where: { userId } });
   if (synced) return synced;
-  throw new Error('No staff record was found for this rep. Ask the office to open HR & Payroll once.');
+  throw new Error('No staff record was found for this rep. Ask the office to open Staff & Payroll once.');
 }
 
 /** The rep the attendance is for: a rep always records their own; the office may name one. */
@@ -5871,7 +5871,7 @@ app.post('/api/customers', async (req: Request, res: Response) => {
         companyName: companyName?.trim() || null,
         phone: phone.trim(),
         deliveryAddress: deliveryAddress.trim(),
-        city: city?.trim() || 'Local',
+        city: city?.trim() || '',
         routeId: routeId || null,
         pricingTier: pricingTier || 'STANDARD',
         discountPercentage: parseFloat(discountPercentage || 0),

@@ -96,18 +96,18 @@ const AccountModal: React.FC<AccountModalProps> = ({ editing, onClose, onSave })
 
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Account Label *</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Account Label *</label>
             <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Main Operating Account"
               className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Bank Name *</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Bank Name *</label>
               <input value={bankName} onChange={e => setBankName(e.target.value)} placeholder="e.g. Commercial Bank"
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Account Type</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Account Type</label>
               <select value={accType} onChange={e => setAccType(e.target.value as 'CURRENT' | 'SAVINGS' | 'CASH')}
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-white">
                 <option value="CURRENT">Current</option>
@@ -118,20 +118,20 @@ const AccountModal: React.FC<AccountModalProps> = ({ editing, onClose, onSave })
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Account Number *</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Account Number *</label>
               <input value={accNum} onChange={e => setAccNum(e.target.value)} placeholder="123456789"
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
             </div>
             {!editing && (
               <div>
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Opening Balance</label>
+                <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Opening Balance</label>
                 <input type="number" value={balance} onChange={e => setBalance(e.target.value)} placeholder="0.00"
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
               </div>
             )}
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Card Colour</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Card Colour</label>
             <div className="flex gap-2 flex-wrap">
               {ACCOUNT_COLORS.map(c => (
                 <button key={c} onClick={() => setColor(c)} style={{ background: c }}
@@ -140,7 +140,7 @@ const AccountModal: React.FC<AccountModalProps> = ({ editing, onClose, onSave })
             </div>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Notes (optional)</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Notes (optional)</label>
             <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Branch name, purpose, etc."
               className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           </div>
@@ -235,7 +235,7 @@ const TxnModal: React.FC<TxnModalProps> = ({ accounts, defaultAccountId, onClose
 
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">
               {type === 'TRANSFER_OUT' ? 'From Account' : 'Account'} *
             </label>
             <select value={accountId} onChange={e => setAccountId(e.target.value)}
@@ -246,7 +246,7 @@ const TxnModal: React.FC<TxnModalProps> = ({ accounts, defaultAccountId, onClose
 
           {type === 'TRANSFER_OUT' && (
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">To Account *</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">To Account *</label>
               <select value={toAccountId} onChange={e => setToAcc(e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-white">
                 <option value="">— Select Destination —</option>
@@ -257,19 +257,19 @@ const TxnModal: React.FC<TxnModalProps> = ({ accounts, defaultAccountId, onClose
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Amount (Rs.) *</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Amount (Rs.) *</label>
               <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Date</label>
+              <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Category</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Category</label>
             <select value={category} onChange={e => setCategory(e.target.value as BankTransactionCategory)}
               className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-white">
               {availableCategories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -277,13 +277,13 @@ const TxnModal: React.FC<TxnModalProps> = ({ accounts, defaultAccountId, onClose
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Description *</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Description *</label>
             <input value={description} onChange={e => setDesc(e.target.value)} placeholder="What is this for?"
               className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1 block">Reference # (optional)</label>
+            <label className="text-xs font-semibold text-slate-500 tracking-wide mb-1 block">Reference # (optional)</label>
             <input value={reference} onChange={e => setRef(e.target.value)} placeholder="Cheque #, Slip #, Invoice #"
               className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
           </div>
@@ -426,7 +426,7 @@ export const BankController: React.FC = () => {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-[#0E5530]" /> Bank Controller
+            <Landmark className="w-6 h-6 text-[#0E5530]" /> Bank Accounts
           </h1>
           <p className="text-sm text-slate-400 font-medium mt-0.5">Track your money across all bank accounts</p>
         </div>
@@ -457,7 +457,7 @@ export const BankController: React.FC = () => {
                 <div className={`w-8 h-8 rounded-xl ${card.bg} flex items-center justify-center mb-2`}>
                   <Icon className={`w-4 h-4 ${card.color}`} />
                 </div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{card.label}</p>
+                <p className="text-xs font-semibold text-slate-400 tracking-wide mb-0.5">{card.label}</p>
                 <p className={`text-lg font-extrabold ${card.color} tracking-tight`}>
                   {(card as any).isCount ? card.value : fmt(card.value as number, formatMoney)}
                 </p>
@@ -470,7 +470,7 @@ export const BankController: React.FC = () => {
       {/* ── Account Cards ── */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Accounts</h2>
+          <h2 className="text-sm font-bold text-slate-700">Accounts</h2>
           <button onClick={() => { setEditingAccount(null); setShowAddAccount(true); }}
             className="flex items-center gap-1.5 text-xs font-bold text-[#0E5530] hover:underline">
             <Plus className="w-3.5 h-3.5" /> New Account
@@ -523,7 +523,7 @@ export const BankController: React.FC = () => {
       {/* ── Transaction Ledger ── */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Transaction History</h2>
+          <h2 className="text-sm font-bold text-slate-700">Transaction History</h2>
         </div>
 
         {/* Filters */}

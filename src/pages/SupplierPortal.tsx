@@ -214,7 +214,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
       setNewProdName('');
       setNewProdWholesale('');
       setNewProdRetail('');
-      setDispatchSuccessToast(`✅ Product "${createdName}" successfully added to ${data.supplier.name}!`);
+      setDispatchSuccessToast(`Product "${createdName}" successfully added to ${data.supplier.name}!`);
       setTimeout(() => setDispatchSuccessToast(null), 5000);
       loadData(data.supplier.id);
     } catch (err: any) {
@@ -279,7 +279,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         adminUsername: '',
         adminPassword: ''
       });
-      setDispatchSuccessToast(`✅ Distributor Branch "${res.distributor.name}" (${res.distributor.code}) created successfully!`);
+      setDispatchSuccessToast(`Distributor Branch "${res.distributor.name}" (${res.distributor.code}) created successfully!`);
       setTimeout(() => setDispatchSuccessToast(null), 5000);
       loadData();
     } catch (err: any) {
@@ -307,7 +307,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
       });
 
       setEditingDistributor(null);
-      setDispatchSuccessToast(`✅ Distributor "${res.name}" (${editingDistributor.code}) updated successfully!`);
+      setDispatchSuccessToast(`Distributor "${res.name}" (${editingDistributor.code}) updated successfully!`);
       setTimeout(() => setDispatchSuccessToast(null), 4000);
       loadData();
     } catch (err: any) {
@@ -327,7 +327,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
       });
       setSelectedPOForDispatch(null);
       setPoDispatchNotes('');
-      setDispatchSuccessToast(`✅ Shipment ${res.dispatchNumber} dispatched to ${selectedPOForDispatch.distributor?.name}!`);
+      setDispatchSuccessToast(`Shipment ${res.dispatchNumber} dispatched to ${selectedPOForDispatch.distributor?.name}!`);
       setTimeout(() => setDispatchSuccessToast(null), 5000);
       loadData();
     } catch (err: any) {
@@ -393,7 +393,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         notes: dispatchNotes
       });
       setShowDispatchModal(false);
-      setDispatchSuccessToast('✅ Stock shipment successfully dispatched to Distributor Warehouse!');
+      setDispatchSuccessToast('Stock shipment successfully dispatched to Distributor Warehouse!');
       setTimeout(() => setDispatchSuccessToast(null), 5000);
       loadData(data.supplier.id);
     } catch (err: any) {
@@ -406,22 +406,19 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   return (
     <div className="min-h-screen w-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans select-none overflow-x-hidden">
       {/* 1. TOP EXECUTIVE HEADER */}
-      <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-slate-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-            <Building2 className="w-5 h-5" />
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0E5530] to-[#0A4225] text-white border-b-2 border-[#C59B27] px-4 sm:px-8 py-3 flex items-center justify-between shadow-md">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-2xl overflow-hidden border-2 border-[#C59B27]/60 bg-[#0A4225] shrink-0">
+            <img src={BRAND.emblem} alt="" className="w-full h-full object-cover" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                {data?.supplier?.name || 'FMCG Supplier Portal'}
+              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                {data?.supplier?.name || BRAND.name}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-900/60 text-blue-300 border border-blue-500/40">
-                Tier 1 Principal
-              </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Supplying distributor branches &bull; {data?.supplier?.city || 'Sri Lanka'}
+            <p className="text-xs text-[#F1DFA6] font-medium">
+              Head office{data?.supplier?.city ? ` • ${data.supplier.city}` : ''}
             </p>
           </div>
         </div>
@@ -432,7 +429,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <select
               value={selectedSupplierId}
               onChange={e => setSelectedSupplierId(e.target.value)}
-              className="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-xl px-2.5 py-1.5 focus:outline-none"
+              className="bg-white/10 border border-white/20 text-white text-xs rounded-xl px-2.5 py-1.5 focus:outline-none"
             >
               {suppliersList.map(s => (
                 <option key={s.id} value={s.id}>
@@ -445,35 +442,38 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
           <button
             type="button"
             onClick={handleOpenDispatchModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C59B27] hover:bg-[#A8811C] active:scale-95 text-[#062C18] text-sm font-bold transition shadow-xs cursor-pointer"
+            title="Send stock to a branch"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Dispatch Stock</span>
+            <Send className="w-4 h-4" />
+            <span className="hidden sm:inline">Send Stock</span>
           </button>
 
           <button
             type="button"
             onClick={() => loadData(selectedSupplierId || undefined)}
-            className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer"
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
             title="Refresh"
+            aria-label="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          <div className="h-4 w-px bg-slate-800 mx-1 hidden sm:block" />
+          <div className="h-4 w-px bg-white/20 mx-1 hidden sm:block" />
 
           <div className="hidden md:flex flex-col text-right">
-            <span className="text-xs font-bold text-slate-200">{user.fullName}</span>
-            <span className="text-[10px] text-slate-400 font-mono">SUPPLIER ADMIN</span>
+            <span className="text-sm font-bold text-white">{user.fullName}</span>
+            <span className="text-xs text-[#F1DFA6]">Head office</span>
           </div>
 
           <button
             type="button"
             onClick={onLogout}
-            className="p-2 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 transition cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-rose-600 text-white transition cursor-pointer text-sm font-semibold"
             title="Sign out"
           >
             <LogOut className="w-4 h-4" />
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </header>
@@ -491,11 +491,11 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         const pendingPOs = distributorPOs.filter(p => p.status === 'SUBMITTED').length;
         const groups: { title: string; tabs: { id: typeof activeTab; label: string; Icon: React.ComponentType<{ className?: string }>; count?: string | number; alert?: number }[] }[] = [
           {
-            title: 'Distributors',
+            title: 'Branches',
             tabs: [
               { id: 'OVERVIEW', label: 'Overview', Icon: TrendingUp },
-              { id: 'DISTRIBUTORS', label: 'Distributors', Icon: Building2, count: `${distributors.length}/8` },
-              { id: 'DISTRIBUTOR_POS', label: 'Branch POs', Icon: ShoppingCart, alert: pendingPOs },
+              { id: 'DISTRIBUTORS', label: 'Branches', Icon: Building2, count: `${distributors.length}/8` },
+              { id: 'DISTRIBUTOR_POS', label: 'Branch Orders', Icon: ShoppingCart, alert: pendingPOs },
               { id: 'PERFORMANCE', label: 'Performance', Icon: Award },
               { id: 'FLEET', label: 'Live Fleet', Icon: Compass, count: data?.lorries?.length || 0 }
             ]
@@ -504,10 +504,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             title: 'Head office',
             tabs: [
               { id: 'PRODUCTS', label: 'Catalog', Icon: Package, count: data?.products?.length || 0 },
-              { id: 'DISPATCHES', label: 'Dispatches', Icon: Layers },
+              { id: 'DISPATCHES', label: 'Sent Stock', Icon: Layers },
               { id: 'WAREHOUSE', label: 'Warehouse', Icon: Boxes },
               { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
-              { id: 'SUPPLIERS', label: 'Suppliers & GRN', Icon: Truck },
+              { id: 'SUPPLIERS', label: 'Suppliers & Goods In', Icon: Truck },
               { id: 'BACKUP', label: 'Backup', Icon: Cloud }
             ]
           }
@@ -517,7 +517,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <div className="px-4 sm:px-8 flex flex-col 2xl:flex-row 2xl:items-stretch 2xl:gap-6">
               {groups.map((group, gi) => (
                 <div key={group.title} className={`flex items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${gi > 0 ? 'border-t border-slate-100 2xl:border-t-0 2xl:pl-6 2xl:border-l 2xl:border-slate-200' : ''}`}>
-                  <span className="self-center w-24 shrink-0 2xl:w-auto mr-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                  <span className="self-center w-24 shrink-0 2xl:w-auto mr-2 text-xs font-bold text-slate-400 whitespace-nowrap">
                     {group.title}
                   </span>
                   {group.tabs.map(({ id, label, Icon, count, alert }) => {
@@ -527,23 +527,23 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         key={id}
                         type="button"
                         onClick={() => setActiveTab(id)}
-                        className={`relative flex items-center gap-2 px-3 py-3.5 text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                          active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                        className={`relative flex items-center gap-2 px-3 py-3.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active ? 'text-[#0E5530]' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#0E5530]' : 'text-slate-400'}`} />
                         <span>{label}</span>
                         {count !== undefined && (
-                          <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${active ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>
+                          <span className={`px-1.5 py-0.5 rounded-md text-xs font-bold leading-none ${active ? 'bg-[#EAF4EE] text-[#0E5530]' : 'bg-slate-100 text-slate-600'}`}>
                             {count}
                           </span>
                         )}
                         {!!alert && (
-                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-[18px] text-center">
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-xs font-bold leading-[18px] text-center">
                             {alert}
                           </span>
                         )}
-                        <span className={`absolute left-2 right-2 bottom-0 h-0.5 rounded-full transition-colors ${active ? 'bg-blue-600' : 'bg-transparent'}`} />
+                        <span className={`absolute left-2 right-2 bottom-0 h-0.5 rounded-full transition-colors ${active ? 'bg-[#0E5530]' : 'bg-transparent'}`} />
                       </button>
                     );
                   })}
@@ -566,7 +566,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               {/* Today's Sales */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Today's Sales</span>
+                  <span className="text-xs font-bold text-slate-500">Today's Sales</span>
                   <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                     <TrendingUp className="w-4 h-4" />
                   </div>
@@ -575,14 +575,14 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                     {formatMoney(data?.stats?.todaySales || 0)}
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-1">Generated by agency lorries today</p>
+                  <p className="text-xs text-slate-500 mt-1">Sold by all branches today</p>
                 </div>
               </div>
 
               {/* Month to Date Sales */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Month-to-Date</span>
+                  <span className="text-xs font-bold text-slate-500">Month-to-Date</span>
                   <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                     <Calendar className="w-4 h-4" />
                   </div>
@@ -591,14 +591,14 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                     {formatMoney(data?.stats?.monthSales || 0)}
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-1">Total revenue this month</p>
+                  <p className="text-xs text-slate-500 mt-1">Total revenue this month</p>
                 </div>
               </div>
 
               {/* Warehouse + Floating Stock */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Stock on Ground</span>
+                  <span className="text-xs font-bold text-slate-500">Stock (warehouse + lorries)</span>
                   <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
                     <Package className="w-4 h-4" />
                   </div>
@@ -610,7 +610,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     </span>
                     <span className="text-xs font-bold text-slate-500">Units</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     {data?.stats?.totalWarehouseStock || 0} in Warehouse &bull; {data?.stats?.totalFloatingStock || 0} in Lorries
                   </p>
                 </div>
@@ -619,7 +619,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               {/* Outstanding Balance Owed */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Distributor Dues</span>
+                  <span className="text-xs font-bold text-slate-500">Branches owe</span>
                   <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                     <DollarSign className="w-4 h-4" />
                   </div>
@@ -628,7 +628,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   <span className="text-xl sm:text-2xl font-black text-amber-600 font-mono">
                     {formatMoney(data?.stats?.outstandingBalance || 0)}
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Terms: {data?.supplier?.paymentTerms || 'NET 30'}
                   </p>
                 </div>
@@ -645,33 +645,26 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div>
-                      <h2 className="text-xs font-bold text-slate-900">Assigned Distributor Agency</h2>
-                      <p className="text-[10px] text-slate-500">Tier 2 Authorized Distribution Partner</p>
+                      <h2 className="text-sm font-bold text-slate-900">Your network</h2>
+                      <p className="text-xs text-slate-500">Branches, lorries and products</p>
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Active ERP
-                  </span>
                 </div>
 
                 <div className="space-y-3 text-xs">
-                  <div>
-                    <span className="text-slate-400 font-medium block text-[10px] uppercase">Agency Name</span>
-                    <span className="font-bold text-slate-900 text-sm">{BRAND.name} Central Warehouse</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <span className="text-slate-400 font-medium block text-[10px] uppercase">Territory</span>
-                      <span className="font-semibold text-slate-800">Colombo & Western Province</span>
+                      <span className="text-slate-500 font-medium block text-xs">Branches</span>
+                      <span className="font-bold text-slate-900 text-lg">{distributors.length}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 font-medium block text-[10px] uppercase">Active Fleet</span>
-                      <span className="font-semibold text-slate-800">{data?.lorries?.length || 0} Delivery Lorries</span>
+                      <span className="text-slate-500 font-medium block text-xs">Lorries</span>
+                      <span className="font-bold text-slate-900 text-lg">{data?.lorries?.length || 0}</span>
                     </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-medium block text-[10px] uppercase">Supplier SKUs Stocked</span>
-                    <span className="font-semibold text-slate-800">{data?.products?.length || 0} Products Managed</span>
+                    <div>
+                      <span className="text-slate-500 font-medium block text-xs">Products</span>
+                      <span className="font-bold text-slate-900 text-lg">{data?.products?.length || 0}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -679,10 +672,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   <button
                     type="button"
                     onClick={handleOpenDispatchModal}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-98 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#0E5530] hover:bg-[#0A4225] active:scale-98 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Send Stock Dispatch (GRN)</span>
+                    <Send className="w-4 h-4" />
+                    <span>Send stock to a branch</span>
                   </button>
                 </div>
               </div>
@@ -691,10 +684,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               <div className="lg:col-span-2 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <h2 className="text-xs font-bold text-slate-900">Top Selling Products in Market</h2>
-                    <p className="text-[10px] text-slate-500">Fastest selling items based on completed lorry delivery invoices</p>
+                    <h2 className="text-xs font-bold text-slate-900">Best-selling products</h2>
+                    <p className="text-xs text-slate-500">By sales across all branches</p>
                   </div>
-                  <span className="text-[11px] font-bold text-blue-600 cursor-pointer" onClick={() => setActiveTab('PRODUCTS')}>
+                  <span className="text-xs font-bold text-blue-600 cursor-pointer" onClick={() => setActiveTab('PRODUCTS')}>
                     View All &rarr;
                   </span>
                 </div>
@@ -709,12 +702,12 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                           </span>
                           <div>
                             <span className="text-xs font-bold text-slate-900 block">{item.name}</span>
-                            <span className="text-[10px] text-slate-500 font-mono">SKU: {item.sku} &bull; {item.unitsSold} units delivered</span>
+                            <span className="text-xs text-slate-500 font-mono">SKU: {item.sku} &bull; {item.unitsSold} units delivered</span>
                           </div>
                         </div>
                         <div className="text-right">
                           <span className="text-xs font-black text-slate-900 font-mono block">{formatMoney(item.totalRevenue)}</span>
-                          <span className="text-[10px] text-emerald-600 font-bold">Revenue</span>
+                          <span className="text-xs text-emerald-600 font-bold">Revenue</span>
                         </div>
                       </div>
                     ))}
@@ -766,10 +759,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         </div>
                         <div>
                           <span className="text-xs font-bold text-slate-900 block">{lorry.vehicleNumber}</span>
-                          <span className="text-[10px] text-slate-500 font-medium">{lorry.routeName}</span>
+                          <span className="text-xs text-slate-500 font-medium">{lorry.routeName}</span>
                         </div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                         lorry.currentLatitude ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}>
                         {lorry.currentLatitude ? 'LIVE GPS' : 'STATIONARY'}
@@ -778,18 +771,18 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
                     <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
                       <div>
-                        <span className="text-[10px] text-slate-400 block uppercase">Driver / Rep</span>
+                        <span className="text-xs text-slate-400 block">Driver / Rep</span>
                         <span className="font-semibold text-slate-800">{lorry.driverName}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 block uppercase">Your Stock Loaded</span>
+                        <span className="text-xs text-slate-400 block">Your Stock Loaded</span>
                         <span className="font-bold text-blue-700">{lorry.supplierUnitsOnBoard} units</span>
                       </div>
                     </div>
 
                     {lorry.currentLatitude && lorry.currentLongitude ? (
-                      <div className="text-[11px] text-slate-600 flex items-center justify-between">
-                        <div className="flex items-center gap-1 font-mono text-[10px]">
+                      <div className="text-xs text-slate-600 flex items-center justify-between">
+                        <div className="flex items-center gap-1 font-mono text-xs">
                           <MapPin className="w-3.5 h-3.5 text-rose-500" />
                           <span>{lorry.currentLatitude.toFixed(4)}, {lorry.currentLongitude.toFixed(4)}</span>
                         </div>
@@ -797,13 +790,13 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                           href={`https://www.google.com/maps?q=${lorry.currentLatitude},${lorry.currentLongitude}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-600 hover:underline font-bold text-[11px]"
+                          className="text-blue-600 hover:underline font-bold text-xs"
                         >
                           View Map &rarr;
                         </a>
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400 italic">No GPS coordinates broadcasted yet</p>
+                      <p className="text-xs text-slate-400 italic">No GPS coordinates broadcasted yet</p>
                     )}
                   </div>
                 ))
@@ -850,7 +843,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold text-xs">
                       <th className="py-3 px-4">SKU / Product</th>
                       <th className="py-3 px-4">Category</th>
                       <th className="py-3 px-4 text-right">Wholesale Cost</th>
@@ -866,7 +859,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         <tr key={p.id} className="hover:bg-slate-50/80 transition">
                           <td className="py-3 px-4">
                             <span className="font-bold text-slate-900 block">{p.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">SKU: {p.sku}</span>
+                            <span className="text-xs text-slate-400 font-mono">SKU: {p.sku}</span>
                           </td>
                           <td className="py-3 px-4 text-slate-600">{p.category}</td>
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-700">{formatMoney(p.costPrice)}</td>
@@ -881,11 +874,11 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                           </td>
                           <td className="py-3 px-4 text-center">
                             {p.currentStock <= p.minStockAlert ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                 Low Stock ({p.currentStock})
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 Healthy
                               </span>
                             )}
@@ -933,13 +926,13 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-xs font-bold text-slate-900 font-mono">{po.orderNumber}</span>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Invoice: {po.supplierInvoiceNumber || 'N/A'} &bull; {new Date(po.date).toLocaleDateString()}
                         </p>
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-black text-slate-900 font-mono block">{formatMoney(po.totalAmount)}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                           po.status === 'RECEIVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
                         }`}>
                           {po.status}
@@ -949,7 +942,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
                     <div className="border-t border-slate-100 pt-2 text-xs space-y-1">
                       {po.items && po.items.map((item: any, i: number) => (
-                        <div key={i} className="flex justify-between text-slate-600 text-[11px]">
+                        <div key={i} className="flex justify-between text-slate-600 text-xs">
                           <span>{item.product?.name || item.productId}</span>
                           <span className="font-mono">{item.quantity} units &bull; {formatMoney(item.lineTotal)}</span>
                         </div>
@@ -998,7 +991,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                       title={i < distributors.length ? `Distributor Slot ${i + 1}: Occupied` : `Distributor Slot ${i + 1}: Available`}
                     />
                   ))}
-                  <span className="text-[11px] font-mono text-slate-400 ml-2">
+                  <span className="text-xs font-mono text-slate-400 ml-2">
                     {Math.max(0, 8 - distributors.length)} slot(s) remaining
                   </span>
                 </div>
@@ -1029,7 +1022,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         {dist.code}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                           dist.isActive !== false
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -1060,22 +1053,22 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         title="Click to view itemized product stock breakdown"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-slate-400 group-hover:text-blue-600 font-medium block uppercase transition-colors">Branch Stock</span>
-                          <span className="text-[10px] text-blue-500 opacity-0 group-hover:opacity-100 font-bold transition-opacity">View →</span>
+                          <span className="text-xs text-slate-400 group-hover:text-blue-600 font-medium block transition-colors">Branch Stock</span>
+                          <span className="text-xs text-blue-500 opacity-0 group-hover:opacity-100 font-bold transition-opacity">View →</span>
                         </div>
                         <span className="text-sm font-bold text-slate-900 group-hover:text-blue-700 font-mono transition-colors">
-                          {dist.totalStockUnits || 0} <span className="text-[10px] font-normal text-slate-500">units</span>
+                          {dist.totalStockUnits || 0} <span className="text-xs font-normal text-slate-500">units</span>
                         </span>
                       </div>
                       <div className="p-2 bg-slate-50 rounded-xl">
-                        <span className="text-[10px] text-slate-400 font-medium block uppercase">Sales Reps</span>
+                        <span className="text-xs text-slate-400 font-medium block">Sales Reps</span>
                         <span className="text-sm font-bold text-slate-900 font-mono">
-                          {dist.userCount || 0} <span className="text-[10px] font-normal text-slate-500">active</span>
+                          {dist.userCount || 0} <span className="text-xs font-normal text-slate-500">active</span>
                         </span>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-slate-500 space-y-1">
+                    <div className="text-xs text-slate-500 space-y-1">
                       <div className="flex items-center gap-1.5">
                         <Phone className="w-3 h-3 text-slate-400" />
                         <span>{dist.phone}</span>
@@ -1091,7 +1084,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         return branchLogin ? (
                           <div className="flex items-center gap-1.5 text-slate-500">
                             <KeyRound className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="font-mono text-[11px] text-slate-600 truncate">@{branchLogin.username}</span>
+                            <span className="font-mono text-xs text-slate-600 truncate">@{branchLogin.username}</span>
                           </div>
                         ) : null;
                       })()}
@@ -1105,7 +1098,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   />
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 text-[11px]">
+                    <span className="text-slate-400 text-xs">
                       {dist.pendingPOCount || 0} POs filed
                     </span>
                     <div className="flex items-center gap-2.5">
@@ -1148,7 +1141,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     <span className="text-xs font-bold text-slate-700 block">
                       Distributor Slot #{distributors.length + i + 1} Available
                     </span>
-                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                    <span className="text-xs text-slate-400 block mt-0.5">
                       Click to onboard branch
                     </span>
                   </div>
@@ -1198,7 +1191,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               {/* Distributor Branch Quick Filter Pills */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span className="flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5 text-slate-400" />
                     Filter by Distributor Branch
@@ -1207,7 +1200,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     <button
                       type="button"
                       onClick={() => setPoDistributorFilter('ALL')}
-                      className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
+                      className="text-blue-600 hover:underline capitalize text-xs font-semibold cursor-pointer"
                     >
                       Show All Branches
                     </button>
@@ -1225,7 +1218,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     }`}
                   >
                     <span>All Branches</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    <span className={`px-1.5 py-0.2 rounded-full text-xs font-mono ${
                       poDistributorFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-800'
                     }`}>
                       {distributorPOs.length}
@@ -1247,9 +1240,9 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                             : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
                         }`}
                       >
-                        <span className="font-mono text-[11px] opacity-80">{dist.code}</span>
+                        <span className="font-mono text-xs opacity-80">{dist.code}</span>
                         <span>{dist.name}</span>
-                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        <span className={`px-1.5 py-0.2 rounded-full text-xs font-mono ${
                           isSelected ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-800'
                         }`}>
                           {branchPOCount}
@@ -1270,7 +1263,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     value={poSearchQuery}
                     onChange={e => setPoSearchQuery(e.target.value)}
                     placeholder="Search PO #, branch name, notes, or products..."
-                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-[#94a3b8] focus:outline-none focus:border-blue-500 focus:bg-white transition"
                   />
                   {poSearchQuery && (
                     <button
@@ -1294,13 +1287,13 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     >
                       <option value="ALL">All Statuses ({distributorPOs.length})</option>
                       <option value="SUBMITTED">
-                        ⏳ Awaiting Fulfillment ({distributorPOs.filter(p => p.status === 'SUBMITTED').length})
+                        Awaiting Fulfillment ({distributorPOs.filter(p => p.status === 'SUBMITTED').length})
                       </option>
                       <option value="DISPATCHED">
-                        🚚 Dispatched (In Transit) ({distributorPOs.filter(p => p.status === 'DISPATCHED').length})
+                        Dispatched (In Transit) ({distributorPOs.filter(p => p.status === 'DISPATCHED').length})
                       </option>
                       <option value="RECEIVED">
-                        ✅ Received by Branch ({distributorPOs.filter(p => p.status === 'RECEIVED').length})
+                        Received by Branch ({distributorPOs.filter(p => p.status === 'RECEIVED').length})
                       </option>
                     </select>
                   </div>
@@ -1313,7 +1306,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                    <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold text-xs">
                       <th className="py-3 px-4">PO Number</th>
                       <th className="py-3 px-4">Distributor Branch</th>
                       <th className="py-3 px-4">Date</th>
@@ -1361,19 +1354,19 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                           <tr key={po.id} className="hover:bg-slate-50/60 transition-colors">
                             <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
                               {po.poNumber}
-                              {po.notes && <div className="text-[10px] text-slate-400 truncate max-w-xs">{po.notes}</div>}
+                              {po.notes && <div className="text-xs text-slate-400 truncate max-w-xs">{po.notes}</div>}
                             </td>
                             <td className="py-3.5 px-4">
                               <span className="font-bold text-slate-900">{po.distributor?.name || 'Branch'}</span>
-                              <span className="font-mono text-slate-400 ml-1.5 text-[11px]">({po.distributor?.code})</span>
-                              <div className="text-[11px] text-slate-400">{po.distributor?.city}</div>
+                              <span className="font-mono text-slate-400 ml-1.5 text-xs">({po.distributor?.code})</span>
+                              <div className="text-xs text-slate-400">{po.distributor?.city}</div>
                             </td>
                             <td className="py-3.5 px-4 text-slate-500 font-mono">
                               {new Date(po.createdAt).toLocaleDateString()}
                             </td>
                             <td className="py-3.5 px-4">
                               <span className="font-semibold text-slate-900">{totalUnits} units</span> ({po.items.length} SKUs)
-                              <div className="text-[11px] text-slate-400 truncate max-w-sm">
+                              <div className="text-xs text-slate-400 truncate max-w-sm">
                                 {po.items.map(it => `${it.product?.name || 'Item'} (${it.quantity})`).join(', ')}
                               </div>
                             </td>
@@ -1382,19 +1375,19 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                             </td>
                             <td className="py-3.5 px-4 text-center">
                               {isReceived ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   Received by Branch
                                 </span>
                               ) : isDispatched ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                                   Dispatched (In Transit)
                                 </span>
                               ) : isSubmitted ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
                                   Awaiting Fulfillment
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
                                   {po.status}
                                 </span>
                               )}
@@ -1413,9 +1406,9 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                                   <span>Fulfill & Dispatch</span>
                                 </button>
                               ) : isDispatched ? (
-                                <span className="text-[11px] text-blue-600 font-medium">In Transit to Branch</span>
+                                <span className="text-xs text-blue-600 font-medium">In Transit to Branch</span>
                               ) : (
-                                <span className="text-[11px] text-slate-400">Fulfilled</span>
+                                <span className="text-xs text-slate-400">Fulfilled</span>
                               )}
                             </td>
                           </tr>
@@ -1464,7 +1457,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </button>
               </div>
 
-              <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 font-medium px-2">
+              <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium px-2">
                 <Building2 className="w-3.5 h-3.5 text-slate-400" />
                 <span>8-Distributor Multi-Tenant Network</span>
               </div>
@@ -1508,7 +1501,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Dispatch Stock to Distributor</h3>
-                  <p className="text-[11px] text-slate-500">Adds stock directly to the {BRAND.name} central warehouse</p>
+                  <p className="text-xs text-slate-500">Adds stock directly to the {BRAND.name} central warehouse</p>
                 </div>
               </div>
               <button
@@ -1523,7 +1516,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <form onSubmit={handleDispatchSubmit} className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Supplier Bill / Invoice #</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Supplier Bill / Invoice #</label>
                   <input
                     type="text"
                     value={dispatchInvoiceNumber}
@@ -1534,7 +1527,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Distributor Agency</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Distributor Agency</label>
                   <input
                     type="text"
                     value={`${BRAND.name} Central Warehouse`}
@@ -1560,7 +1553,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 {dispatchItems.map((item, idx) => (
                   <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-12 gap-2 items-center text-xs">
                     <div className="col-span-6">
-                      <label className="text-[10px] text-slate-500 block">Product</label>
+                      <label className="text-xs text-slate-500 block">Product</label>
                       <select
                         value={item.productId}
                         onChange={e => {
@@ -1583,7 +1576,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     </div>
 
                     <div className="col-span-3">
-                      <label className="text-[10px] text-slate-500 block">Quantity</label>
+                      <label className="text-xs text-slate-500 block">Quantity</label>
                       <input
                         type="number"
                         min="1"
@@ -1597,7 +1590,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     </div>
 
                     <div className="col-span-2">
-                      <label className="text-[10px] text-slate-500 block">Cost</label>
+                      <label className="text-xs text-slate-500 block">Cost</label>
                       <input
                         type="number"
                         min="0"
@@ -1626,7 +1619,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 block mb-1">Dispatch Notes / Shipping Info</label>
+                <label className="text-xs font-bold text-slate-600 block mb-1">Dispatch Notes / Shipping Info</label>
                 <textarea
                   value={dispatchNotes}
                   onChange={e => setDispatchNotes(e.target.value)}
@@ -1668,7 +1661,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Add Product to Brand</h3>
-                  <p className="text-[11px] text-slate-500">{data?.supplier?.name || 'Supplier Master Catalog'}</p>
+                  <p className="text-xs text-slate-500">{data?.supplier?.name || 'Supplier Master Catalog'}</p>
                 </div>
               </div>
               <button
@@ -1683,7 +1676,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <form onSubmit={handleCreateProductSubmit} className="p-5 space-y-3.5 overflow-y-auto text-xs">
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">SKU / Code *</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">SKU / Code *</label>
                   <input
                     type="text"
                     required
@@ -1694,7 +1687,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Barcode (EAN-13)</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Barcode (EAN-13)</label>
                   <input
                     type="text"
                     value={newProdBarcode}
@@ -1706,7 +1699,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 block mb-1">Product Name *</label>
+                <label className="text-xs font-bold text-slate-600 block mb-1">Product Name *</label>
                 <input
                   type="text"
                   required
@@ -1719,7 +1712,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Category</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Category</label>
                   <input
                     type="text"
                     value={newProdCategory}
@@ -1729,7 +1722,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Unit Type</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Unit Type</label>
                   <select
                     value={newProdUnit}
                     onChange={e => setNewProdUnit(e.target.value)}
@@ -1747,7 +1740,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Wholesale Supply Cost (Rs.)</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Wholesale Supply Cost (Rs.)</label>
                   <input
                     type="number"
                     min="0"
@@ -1759,7 +1752,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Retail Selling Price (Rs.) *</label>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">Retail Selling Price (Rs.) *</label>
                   <input
                     type="number"
                     min="0"
@@ -1774,7 +1767,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 block mb-1">Low Stock Warning Alert Threshold</label>
+                <label className="text-xs font-bold text-slate-600 block mb-1">Low Stock Warning Alert Threshold</label>
                 <input
                   type="number"
                   min="1"
@@ -1815,7 +1808,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Onboard Distributor Branch</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-xs text-slate-500 font-medium">
                     Branch {distributors.length + 1} of 8 Authorized Slots
                   </p>
                 </div>
@@ -1832,7 +1825,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             <form onSubmit={handleCreateDistributorSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Branch Name <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -1846,7 +1839,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Branch Manager / Contact
                   </label>
                   <input
@@ -1859,7 +1852,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Contact Phone <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -1873,7 +1866,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">City / Region</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">City / Region</label>
                   <input
                     type="text"
                     value={newDistForm.city}
@@ -1884,7 +1877,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">Email</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Email</label>
                   <input
                     type="email"
                     value={newDistForm.email}
@@ -1895,7 +1888,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div className="col-span-2">
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">Warehouse Address</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Warehouse Address</label>
                   <input
                     type="text"
                     value={newDistForm.address}
@@ -1908,16 +1901,16 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               {/* Dedicated Branch Admin Login Setup */}
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-                <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">
+                <span className="text-xs font-bold text-slate-800 block">
                   Branch Portal Login Credentials
                 </span>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   This user will log in via the single portal URL to manage this branch's inventory and purchase orders.
                 </p>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Username</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Username</label>
                     <input
                       type="text"
                       value={newDistForm.adminUsername}
@@ -1927,7 +1920,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Password</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Password</label>
                     <input
                       type="password"
                       value={newDistForm.adminPassword}
@@ -1972,7 +1965,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Edit Branch Profile</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-xs text-slate-500 font-medium">
                     Update contact, location, and branch status
                   </p>
                 </div>
@@ -1989,7 +1982,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
             {/* Form */}
             <form onSubmit={handleUpdateDistributorSubmit} className="p-5 overflow-y-auto space-y-3.5 text-xs">
               <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-slate-700 block mb-1">
                   Branch Name <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -2004,7 +1997,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Branch Manager / Contact
                   </label>
                   <input
@@ -2017,7 +2010,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Contact Phone <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -2033,7 +2026,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     City / Region
                   </label>
                   <input
@@ -2046,7 +2039,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
                     Email
                   </label>
                   <input
@@ -2060,7 +2053,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-slate-700 block mb-1">
                   Warehouse Address
                 </label>
                 <input
@@ -2076,13 +2069,13 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
                 <div className="flex items-center gap-1.5">
                   <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800">
                     Branch Portal Credentials
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">
                       Username
                     </label>
                     <input
@@ -2094,7 +2087,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">
                       Password
                     </label>
                     <div className="relative">
@@ -2121,8 +2114,8 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               {/* Status Switch */}
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-bold text-slate-800 block">Branch Operating Status</span>
-                  <span className="text-[10px] text-slate-500 block">Enable or pause branch operations</span>
+                  <span className="text-xs font-bold text-slate-800 block">Branch Operating Status</span>
+                  <span className="text-xs text-slate-500 block">Enable or pause branch operations</span>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -2175,7 +2168,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Fulfill & Dispatch Stock</h3>
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-xs text-slate-500 font-mono">
                     {selectedPOForDispatch.poNumber} • {selectedPOForDispatch.distributor?.name}
                   </p>
                 </div>
@@ -2197,7 +2190,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">
+                <h4 className="font-bold text-slate-700 text-xs mb-2">
                   Items to Dispatch
                 </h4>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -2213,7 +2206,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
                         <tr key={it.id}>
                           <td className="py-2 px-3">
                             <span className="font-semibold text-slate-900">{it.product?.name || 'Product'}</span>
-                            <span className="font-mono text-slate-400 ml-2 text-[10px]">({it.product?.sku})</span>
+                            <span className="font-mono text-slate-400 ml-2 text-xs">({it.product?.sku})</span>
                           </td>
                           <td className="py-2 px-3 text-right font-bold font-mono text-slate-900">
                             {it.quantity} units
@@ -2226,7 +2219,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-slate-700 block mb-1">
                   Dispatch Cargo Notes / Tracking Slip
                 </label>
                 <textarea

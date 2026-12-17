@@ -88,7 +88,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
             <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
               <div className="flex items-center gap-1.5">
                 <span className="text-emerald-700 font-medium">Free Issue Stock:</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono">
+                <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono">
                   Cost: Rs. 0.00
                 </span>
               </div>
@@ -100,7 +100,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
 
           {/* Stock Bucket Target Selector */}
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+            <label className="text-xs font-bold text-slate-400 block mb-1.5">
               Stock Target Bucket *
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -114,7 +114,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
                 }`}
               >
                 Regular Stock
-                <span className="block text-[10px] font-normal text-slate-400 mt-0.5">Purchased paid stock</span>
+                <span className="block text-xs font-normal text-slate-400 mt-0.5">Purchased paid stock</span>
               </button>
               <button
                 type="button"
@@ -126,7 +126,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
                 }`}
               >
                 Free Issue Stock
-                <span className="block text-[10px] font-normal text-emerald-600 mt-0.5">Promotional • Cost: Rs. 0.00</span>
+                <span className="block text-xs font-normal text-emerald-600 mt-0.5">Promotional • Cost: Rs. 0.00</span>
               </button>
             </div>
           </div>
@@ -158,7 +158,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <label className="text-xs font-bold text-slate-400 block mb-1">
               Quantity to Add / Adjust *
             </label>
             <input
@@ -170,14 +170,14 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
             />
             {type === 'ADJUSTMENT' && (
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 Enter positive number to increase, negative (e.g. -5) to decrease for breakage or shrinkage.
               </p>
             )}
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <label className="text-xs font-bold text-slate-400 block mb-1">
               Supplier Delivery / PO Number
             </label>
             <input
@@ -190,7 +190,7 @@ export const StockAdjustModal: React.FC<StockAdjustModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <label className="text-xs font-bold text-slate-400 block mb-1">
               Notes
             </label>
             <textarea

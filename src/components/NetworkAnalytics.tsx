@@ -79,7 +79,7 @@ export const NetworkAnalytics: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-blue-600" /> Distributor comparison
+            <BarChart3 className="w-4 h-4 text-blue-600" /> Branch comparison
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             {data ? `${new Date(data.from).toLocaleDateString()} – ${new Date(data.to).toLocaleDateString()}` : 'Sales, money and stock across every distributor'}
@@ -118,13 +118,13 @@ export const NetworkAnalytics: React.FC = () => {
             {[
               { k: 'Network sales', v: formatMoney(totals.sales), s: `${totals.bills} bills` },
               { k: 'Collected from shops', v: formatMoney(totals.collections), s: 'Payments on old bills' },
-              { k: 'Owed by shops now', v: formatMoney(totals.outstanding), s: 'All distributors' },
+              { k: 'Owed by shops now', v: formatMoney(totals.outstanding), s: 'All branches' },
               { k: 'Branch stock value', v: formatMoney(totals.stockValue), s: 'At selling price' }
             ].map(t => (
               <div key={t.k} className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t.k}</p>
+                <p className="text-xs font-semibold tracking-wide text-slate-500">{t.k}</p>
                 <p className="text-xl font-bold text-slate-900 mt-1 tabular-nums">{t.v}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{t.s}</p>
+                <p className="text-xs text-slate-400 mt-0.5">{t.s}</p>
               </div>
             ))}
           </div>

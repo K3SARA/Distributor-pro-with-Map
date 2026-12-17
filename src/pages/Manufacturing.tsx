@@ -41,7 +41,7 @@ const TileTooltip: React.FC<{
             : 'left-0 sm:left-1/2 sm:-translate-x-1/2 items-start sm:items-center'
         }`}
       >
-        <div className="bg-slate-900 text-white text-[11px] font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal normal-case tracking-normal">
+        <div className="bg-slate-900 text-white text-xs font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal normal-case tracking-normal">
           {text}
         </div>
         <div
@@ -260,7 +260,7 @@ export const Manufacturing: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 pb-4 sm:pb-6">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <Factory className="w-4 h-4" />
             <span>Manufacturing & Production Hub</span>
           </div>
@@ -327,7 +327,7 @@ export const Manufacturing: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white border border-slate-200/80 p-4 sm:p-5 rounded-3xl shadow-2xs">
           <div className="flex items-center mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold text-slate-400">
               Completed Batches
             </span>
             <TileTooltip align="left" text="Production runs executed" />
@@ -339,7 +339,7 @@ export const Manufacturing: React.FC = () => {
 
         <div className="bg-white border border-slate-200/80 p-4 sm:p-5 rounded-3xl shadow-2xs">
           <div className="flex items-center mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold text-slate-400">
               Manufactured Output
             </span>
             <TileTooltip align="right" text="Added to warehouse inventory" />
@@ -351,7 +351,7 @@ export const Manufacturing: React.FC = () => {
 
         <div className="bg-white border border-slate-200/80 p-4 sm:p-5 rounded-3xl shadow-2xs">
           <div className="flex items-center mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold text-slate-400">
               Active BOM Formulas
             </span>
             <TileTooltip align="left" text="Configured product recipes" />
@@ -363,7 +363,7 @@ export const Manufacturing: React.FC = () => {
 
         <div className="bg-white border border-slate-200/80 p-4 sm:p-5 rounded-3xl shadow-2xs">
           <div className="flex items-center mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold text-slate-400">
               Total Production Spend
             </span>
             <TileTooltip align="right" text="Direct materials & overhead" />
@@ -449,7 +449,7 @@ export const Manufacturing: React.FC = () => {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50/70 border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+                <thead className="bg-slate-50/70 border-b border-slate-100 text-xs font-bold text-slate-400">
                   <tr>
                     <th className="py-3 px-5">Batch No</th>
                     <th className="py-3 px-4">Finished Product</th>
@@ -469,7 +469,7 @@ export const Manufacturing: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 font-bold text-slate-900">
                         {run.recipe?.product?.name || 'Product'}
-                        <span className="block text-[10px] font-mono text-slate-400">
+                        <span className="block text-xs font-mono text-slate-400">
                           Formula: {run.recipe?.name}
                         </span>
                       </td>
@@ -484,7 +484,7 @@ export const Manufacturing: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                             run.status === 'COMPLETED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                               : 'bg-blue-50 text-blue-700 border border-blue-200/60'
@@ -493,7 +493,7 @@ export const Manufacturing: React.FC = () => {
                           {run.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-slate-400 text-[11px]">
+                      <td className="py-3.5 px-4 text-slate-400 text-xs">
                         {new Date(run.createdAt).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -530,7 +530,7 @@ export const Manufacturing: React.FC = () => {
                   <span className="font-mono text-xs font-bold px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200/60 rounded-lg">
                     {recipe.code}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
+                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
                     Yield: {recipe.outputYield} {recipe.product?.unit || 'Units'}
                   </span>
                 </div>
@@ -541,14 +541,14 @@ export const Manufacturing: React.FC = () => {
                 </p>
 
                 {recipe.notes && (
-                  <p className="text-[11px] text-slate-400 italic mt-1.5 line-clamp-2">
+                  <p className="text-xs text-slate-400 italic mt-1.5 line-clamp-2">
                     {recipe.notes}
                   </p>
                 )}
 
                 {/* Ingredients & Raw Materials Breakdown */}
                 <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-400 block">
                     Components Required Per {recipe.outputYield} Units:
                   </span>
                   <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -572,7 +572,7 @@ export const Manufacturing: React.FC = () => {
               {/* Recipe Card Footer */}
               <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold block uppercase">
+                  <span className="text-xs text-slate-400 font-bold block">
                     Est. Overhead
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-800">
@@ -653,7 +653,7 @@ export const Manufacturing: React.FC = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/70 border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+              <thead className="bg-slate-50/70 border-b border-slate-100 text-xs font-bold text-slate-400">
                 <tr>
                   <th className="py-3 px-5">SKU</th>
                   <th className="py-3 px-4">Component Name</th>
@@ -673,13 +673,13 @@ export const Manufacturing: React.FC = () => {
                       <td className="py-3 px-5 font-mono text-slate-400 font-bold">{prod.sku}</td>
                       <td className="py-3 px-4 font-bold text-slate-900">{prod.name}</td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs">
                           {prod.category}
                         </span>
                       </td>
                       <td className="py-3 px-4 font-mono font-semibold text-purple-700">
                         {formatMoney(prod.costPrice)}
-                        <span className="text-[10px] text-slate-400 block font-normal font-sans">per {prod.unit}</span>
+                        <span className="text-xs text-slate-400 block font-normal font-sans">per {prod.unit}</span>
                       </td>
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">
                         {prod.currentStock} {prod.unit}
@@ -689,11 +689,11 @@ export const Manufacturing: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         {isLow ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/60">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/60">
                             Low (Min {prod.minStockAlert})
                           </span>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
                             Sufficient
                           </span>
                         )}
@@ -704,7 +704,7 @@ export const Manufacturing: React.FC = () => {
                             setEditingRawMaterial(prod);
                             setIsRawMaterialModalOpen(true);
                           }}
-                          className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition inline-flex items-center gap-1 text-[11px] font-semibold"
+                          className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition inline-flex items-center gap-1 text-xs font-semibold"
                           title="Edit Raw Material"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -723,7 +723,7 @@ export const Manufacturing: React.FC = () => {
                       </div>
                       <div>
                         <p className="font-semibold text-slate-700">No Raw Materials Recorded Yet</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-400 mt-0.5">
                           Add ingredients or packaging materials without needing a selling price.
                         </p>
                       </div>
@@ -802,7 +802,7 @@ export const Manufacturing: React.FC = () => {
                     onChange={(e) => setRunTargetQty(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  <span className="text-xs text-slate-400 mt-0.5 block">
                     Unit: {activeRunRecipe?.product?.unit || 'Units'}
                   </span>
                 </div>
@@ -819,7 +819,7 @@ export const Manufacturing: React.FC = () => {
                     onChange={(e) => setRunOverhead(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Labor / electricity</span>
+                  <span className="text-xs text-slate-400 mt-0.5 block">Labor / electricity</span>
                 </div>
               </div>
 
@@ -827,10 +827,10 @@ export const Manufacturing: React.FC = () => {
               {activeRunRecipe && (
                 <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-slate-600">
                       Materials Required for {targetOutput} Units:
                     </span>
-                    <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
                       Batch Multiplier: {multiplier.toFixed(2)}x
                     </span>
                   </div>
@@ -850,7 +850,7 @@ export const Manufacturing: React.FC = () => {
                             <span className="font-bold text-slate-800 block">
                               {item.componentProduct?.name}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                               Stock: {avail} {item.componentProduct?.unit || 'u'}
                             </span>
                           </div>
@@ -860,7 +860,7 @@ export const Manufacturing: React.FC = () => {
                               {needed.toFixed(1)} {item.componentProduct?.unit || 'u'}
                             </span>
                             <span
-                              className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                              className={`text-xs font-bold px-1.5 py-0.2 rounded ${
                                 hasEnough ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                               }`}
                             >
@@ -1003,10 +1003,10 @@ export const Manufacturing: React.FC = () => {
               <div className="space-y-2 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between">
                   <div>
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-700 block">
                       Components & Raw Materials *
                     </label>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-xs text-slate-400">
                       Raw ingredients consumed per batch
                     </span>
                   </div>
@@ -1149,7 +1149,7 @@ export const Manufacturing: React.FC = () => {
                     <span className="font-mono text-xs font-bold text-blue-700">
                       {selectedRunDetail.batchNumber}
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
                       {selectedRunDetail.status}
                     </span>
                   </div>
@@ -1170,7 +1170,7 @@ export const Manufacturing: React.FC = () => {
               {/* Batch Cost Summary Card */}
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-3">
                 <div>
-                  <span className="text-slate-400 font-bold block text-[10px] uppercase">
+                  <span className="text-slate-400 font-bold block text-xs">
                     Output Manufactured
                   </span>
                   <span className="text-base font-bold font-mono text-emerald-600">
@@ -1178,7 +1178,7 @@ export const Manufacturing: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-bold block text-[10px] uppercase">
+                  <span className="text-slate-400 font-bold block text-xs">
                     Calculated Unit Cost
                   </span>
                   <span className="text-base font-bold font-mono text-slate-900">
@@ -1186,7 +1186,7 @@ export const Manufacturing: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-bold block text-[10px] uppercase">
+                  <span className="text-slate-400 font-bold block text-xs">
                     Raw Materials Cost
                   </span>
                   <span className="font-mono font-bold text-slate-700">
@@ -1194,7 +1194,7 @@ export const Manufacturing: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-bold block text-[10px] uppercase">
+                  <span className="text-slate-400 font-bold block text-xs">
                     Overhead Cost
                   </span>
                   <span className="font-mono font-bold text-slate-700">
@@ -1205,7 +1205,7 @@ export const Manufacturing: React.FC = () => {
 
               {/* Consumed Raw Materials List */}
               <div className="space-y-2">
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                <span className="text-xs font-bold text-slate-700 block">
                   Raw Materials Consumed in this Batch:
                 </span>
                 <div className="space-y-1.5">
@@ -1216,7 +1216,7 @@ export const Manufacturing: React.FC = () => {
                     >
                       <div>
                         <span className="font-bold text-slate-900 block">{item.product?.name}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs text-slate-400 font-mono">
                           {formatMoney(item.unitCost)} per {item.product?.unit}
                         </span>
                       </div>
@@ -1224,7 +1224,7 @@ export const Manufacturing: React.FC = () => {
                         <span className="font-mono font-bold text-slate-900 block">
                           {item.actualQuantity} {item.product?.unit}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-500">
+                        <span className="text-xs font-mono text-slate-500">
                           {formatMoney(item.lineCost)}
                         </span>
                       </div>

@@ -194,7 +194,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4 overflow-y-auto">
           {/* Item Classification Segmented Control */}
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+            <label className="text-xs font-bold text-slate-400 block mb-1.5">
               Item Classification
             </label>
             <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200/60">
@@ -243,7 +243,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-xs font-bold text-slate-400 block mb-1">
                 SKU / Code *
               </label>
               <input
@@ -256,7 +256,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-xs font-bold text-slate-400 block mb-1">
                 Barcode (EAN-13/UPC)
               </label>
               <input
@@ -268,7 +268,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-xs font-bold text-slate-400 block mb-1">
                 Category
               </label>
               <input
@@ -282,7 +282,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <label className="text-xs font-bold text-slate-400 block mb-1">
               {formData.isRawMaterial ? 'Raw Material / Component Name *' : 'Product Description / Name *'}
             </label>
             <input
@@ -297,7 +297,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
           {/* Supplier / Principal FMCG Brand Assignment */}
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+            <label className="text-xs font-bold text-slate-400 block mb-1">
               Supplier / Principal Brand
             </label>
             <select
@@ -312,14 +312,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               Links this SKU to the Supplier so they can monitor sales and lorry distribution in their Supplier Portal.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-xs font-bold text-slate-400 block mb-1">
                 Unit Type
               </label>
               <select
@@ -355,7 +355,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
             {formData.isRawMaterial ? (
               <div className="sm:col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-purple-700 block mb-1">
+                <label className="text-xs font-bold text-purple-700 block mb-1">
                   Purchase / Cost Price ({currencyConfig.symbol}) *
                 </label>
                 <input
@@ -367,14 +367,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   placeholder="0.00"
                   className="w-full bg-purple-50/40 border border-purple-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
+                <span className="text-xs text-slate-400 mt-1 block">
                   Acquisition cost per {formData.unit} (used to compute recipe batch costs)
                 </span>
               </div>
             ) : (
               <>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  <label className="text-xs font-bold text-slate-400 block mb-1">
                     Sale Price ({currencyConfig.symbol}) *
                   </label>
                   <input
@@ -388,7 +388,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  <label className="text-xs font-bold text-slate-400 block mb-1">
                     Cost Price ({currencyConfig.symbol})
                   </label>
                   <input
@@ -412,7 +412,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 <p className="text-xs font-bold text-purple-900">
                   No Selling Price Required
                 </p>
-                <p className="text-[11px] text-purple-700 mt-0.5 leading-relaxed">
+                <p className="text-xs text-purple-700 mt-0.5 leading-relaxed">
                   Raw materials are used for recipe formulation in manufacturing runs. They are deducted from inventory during batch production and are excluded from retail billing.
                 </p>
               </div>
@@ -423,7 +423,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             {!product && (
               <>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  <label className="text-xs font-bold text-slate-400 block mb-1">
                     Starting Paid Stock ({formData.unit})
                   </label>
                   <input
@@ -436,10 +436,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold uppercase tracking-wider text-emerald-700 block">
+                    <label className="text-xs font-bold text-emerald-700 block">
                       Free Issue Stock
                     </label>
-                    <span className="text-[10px] font-bold px-1 rounded bg-emerald-100 text-emerald-800 font-mono">
+                    <span className="text-xs font-bold px-1 rounded bg-emerald-100 text-emerald-800 font-mono">
                       Cost: 0
                     </span>
                   </div>
@@ -455,7 +455,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               </>
             )}
             <div className="col-span-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+              <label className="text-xs font-bold text-slate-400 block mb-1">
                 Low Stock Alert Threshold ({formData.unit})
               </label>
               <input
@@ -472,16 +472,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           {!formData.isRawMaterial && (
             <div className="p-3.5 bg-blue-50/60 rounded-2xl border border-blue-100 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                <span className="text-xs font-bold text-blue-700">
                   Trade Promotion Scheme (Free Issue Offer)
                 </span>
-                <span className="text-[10px] text-blue-600 font-semibold bg-blue-100/70 px-2 py-0.5 rounded-full">
+                <span className="text-xs text-blue-600 font-semibold bg-blue-100/70 px-2 py-0.5 rounded-full">
                   Optional
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">
                     Buy Target (Units)
                   </label>
                   <input
@@ -494,7 +494,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">
                     Get Free (Units)
                   </label>
                   <input
@@ -507,7 +507,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   />
                 </div>
               </div>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 {parseInt(formData.freeRatioBuy, 10) > 0 && parseInt(formData.freeRatioGet, 10) > 0
                   ? `Active offer: Buy ${formData.freeRatioBuy} get ${formData.freeRatioGet} Free. Office Bill Entry will auto-suggest free units.`
                   : 'No default offer. Free issues can still be entered manually during bill entry.'}
@@ -527,7 +527,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     <span className="text-xs font-bold text-slate-800">
                       Volume Pricing Tiers (Quantity Breaks)
                     </span>
-                    <span className="text-[10px] text-slate-400 ml-1.5 font-normal hidden sm:inline">
+                    <span className="text-xs text-slate-400 ml-1.5 font-normal hidden sm:inline">
                       • Base: {currencyConfig.symbol}{parseFloat(formData.unitPrice || '0').toFixed(2)} (Qty 1)
                     </span>
                   </div>
@@ -536,19 +536,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowQuickFill(!showQuickFill)}
-                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition"
+                    className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition"
                   >
-                    {showQuickFill ? 'Hide Quick-Fill' : '⚡ Quick-Fill'}
+                    {showQuickFill ? 'Hide Quick-Fill' : 'Quick-Fill'}
                   </button>
                   {priceTiers.length > 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                       {priceTiers.length} {priceTiers.length === 1 ? 'Tier' : 'Tiers'}
                     </span>
                   )}
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 leading-tight">
+              <p className="text-xs text-slate-500 leading-tight">
                 Dynamically switch the per-unit selling price in Rep Mobile Billing &amp; Office Bill Entry when line item quantity reaches bulk milestones.
               </p>
 
@@ -556,10 +556,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {showQuickFill && (
                 <div className="p-2.5 bg-blue-50/70 border border-blue-200/70 rounded-xl space-y-2 animate-in fade-in duration-150">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-bold text-blue-900 flex items-center gap-1">
+                    <span className="text-xs font-bold text-blue-900 flex items-center gap-1">
                       <Zap className="w-3 h-3 text-blue-600" /> Bulk Quantity Presets
                     </span>
-                    <span className="text-[10px] text-blue-600">Calculates % discounts from base price</span>
+                    <span className="text-xs text-blue-600">Calculates % discounts from base price</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -577,7 +577,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         ]);
                         setShowQuickFill(false);
                       }}
-                      className="px-2 py-1 bg-white hover:bg-blue-100/80 border border-blue-200 rounded-lg text-[10.5px] font-semibold text-blue-800 transition active:scale-95"
+                      className="px-2 py-1 bg-white hover:bg-blue-100/80 border border-blue-200 rounded-lg text-xs font-semibold text-blue-800 transition active:scale-95"
                     >
                       5 (-5%) &bull; 10 (-10%) &bull; 25 (-15%)
                     </button>
@@ -595,7 +595,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         ]);
                         setShowQuickFill(false);
                       }}
-                      className="px-2 py-1 bg-white hover:bg-blue-100/80 border border-blue-200 rounded-lg text-[10.5px] font-semibold text-blue-800 transition active:scale-95"
+                      className="px-2 py-1 bg-white hover:bg-blue-100/80 border border-blue-200 rounded-lg text-xs font-semibold text-blue-800 transition active:scale-95"
                     >
                       Dozens: 12 (-8%) &bull; 24 (-12%)
                     </button>
@@ -644,7 +644,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               {priceTiers.length === 0 ? (
                 <div className="p-3 text-center rounded-xl bg-white border border-dashed border-slate-200 text-slate-400">
                   <p className="text-xs font-medium">No volume tiers active.</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">Base price applies regardless of cart quantity.</p>
+                  <p className="text-xs text-slate-400 mt-0.5">Base price applies regardless of cart quantity.</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -660,7 +660,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                  <div className="grid grid-cols-12 gap-2 text-xs font-bold text-slate-400 px-1">
                     <span className="col-span-4">Min Qty (≥)</span>
                     <span className="col-span-4">Unit Price ({currencyConfig.symbol})</span>
                     <span className="col-span-3 text-right">Savings</span>
@@ -715,15 +715,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
                           <div className="col-span-3 text-right">
                             {diff > 0 ? (
-                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80">
+                              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80">
                                 -{pct}%
                               </span>
                             ) : diff < 0 ? (
-                              <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                              <span className="text-xs text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
                                 +{Math.abs(pct)}%
                               </span>
                             ) : (
-                              <span className="text-[10px] text-slate-400 font-mono">
+                              <span className="text-xs text-slate-400 font-mono">
                                 Base
                               </span>
                             )}
@@ -766,7 +766,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setPriceTiers([])}
-                      className="text-[11px] text-slate-400 hover:text-rose-600 font-medium transition"
+                      className="text-xs text-slate-400 hover:text-rose-600 font-medium transition"
                     >
                       Clear All Tiers
                     </button>

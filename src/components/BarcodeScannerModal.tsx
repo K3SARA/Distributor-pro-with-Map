@@ -275,7 +275,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-sm font-bold truncate text-white">{title}</h2>
-              <p className="text-[11px] text-slate-400 font-medium truncate">{subtitle}</p>
+              <p className="text-xs text-slate-400 font-medium truncate">{subtitle}</p>
             </div>
           </div>
 
@@ -338,7 +338,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
                 {/* Reticle center crosshair */}
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-[10px] text-white/60 font-semibold uppercase tracking-wider bg-black/40 px-2 py-0.5 rounded-full border border-white/10 backdrop-blur-xs">
+                  <span className="text-xs text-white/60 font-semibold bg-black/40 px-2 py-0.5 rounded-full border border-white/10 backdrop-blur-xs">
                     Align Barcode
                   </span>
                 </div>
@@ -384,7 +384,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold leading-tight truncate">{lastScannedItem.message}</p>
-                  <p className="text-[10px] opacity-75 font-mono truncate">{lastScannedItem.code}</p>
+                  <p className="text-xs opacity-75 font-mono truncate">{lastScannedItem.code}</p>
                 </div>
               </div>
             </div>
@@ -403,13 +403,13 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             <button
               type="button"
               onClick={() => setContinuousMode(prev => !prev)}
-              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition border cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg font-bold text-xs transition border cursor-pointer ${
                 continuousMode
                   ? 'bg-blue-600/30 text-blue-300 border-blue-500/50'
                   : 'bg-white/5 text-slate-400 border-white/10'
               }`}
             >
-              {continuousMode ? '⚡ Active (Keep Scanning)' : 'Single Scan'}
+              {continuousMode ? 'Active (Keep Scanning)' : 'Single Scan'}
             </button>
           </div>
 
@@ -452,7 +452,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               </button>
 
               {scannedCount > 0 && (
-                <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30 font-mono">
+                <span className="text-xs font-bold text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30 font-mono">
                   {scannedCount} items scanned
                 </span>
               )}

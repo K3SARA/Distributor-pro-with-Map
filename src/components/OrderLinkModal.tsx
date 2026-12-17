@@ -132,7 +132,7 @@ export const OrderLinkModal: React.FC<{
               </a>
 
               {!canManage ? (
-                <p className="border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+                <p className="border-t border-slate-100 pt-3 text-xs text-slate-400">
                   Anyone with the link can order for this shop. If it reaches the wrong person, ask the office to make a new link.
                 </p>
               ) : (
@@ -159,7 +159,7 @@ export const OrderLinkModal: React.FC<{
                     </button>
                   </div>
                 )}
-                <p className="text-[11px] text-slate-400 mt-2">Anyone with the link can order for this shop. If it reaches the wrong person, make a new link.</p>
+                <p className="text-xs text-slate-400 mt-2">Anyone with the link can order for this shop. If it reaches the wrong person, make a new link.</p>
               </div>
               )}
             </>

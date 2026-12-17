@@ -46,11 +46,11 @@ export const IncentiveProgressCard: React.FC<{ p: IncentiveProgress; compact?: b
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[13px] font-bold text-slate-900 truncate">{p.name}</p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {metricValue(p, p.achieved, formatMoney)} {PERIOD_WORD[p.period]?.now || ''}
           </p>
         </div>
-        <span className={`shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums ${p.earned > 0 ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+        <span className={`shrink-0 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${p.earned > 0 ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
           {p.earned > 0 ? `Earned ${formatMoney(p.earned)}` : 'Not yet earned'}
         </span>
       </div>
@@ -67,7 +67,7 @@ export const IncentiveProgressCard: React.FC<{ p: IncentiveProgress; compact?: b
           return (
             <div key={t.target} className={`absolute top-0 flex flex-col ${align}`} style={{ left: `${left}%` }}>
               <span className={`w-2.5 h-2.5 rounded-full border-2 ${reached ? 'bg-emerald-500 border-white' : 'bg-white border-slate-300'}`} />
-              <span className={`mt-0.5 text-[9.5px] font-semibold whitespace-nowrap ${reached ? 'text-emerald-700' : 'text-slate-400'}`}>
+              <span className={`mt-0.5 text-xs font-semibold whitespace-nowrap ${reached ? 'text-emerald-700' : 'text-slate-400'}`}>
                 {fmtNum(t.target)} · {formatMoney(t.reward).replace(/\.00$/, '')}
               </span>
             </div>
@@ -110,8 +110,8 @@ export const IncentiveTracker: React.FC<{ refreshKey?: unknown }> = ({ refreshKe
         <span className="flex items-center gap-2 min-w-0">
           <span className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0"><Trophy className="w-3.5 h-3.5" /></span>
           <span className="text-left min-w-0">
-            <span className="block text-[11px] font-bold text-slate-900">My incentives</span>
-            <span className="block text-[10.5px] text-slate-600 truncate">
+            <span className="block text-xs font-bold text-slate-900">My incentives</span>
+            <span className="block text-xs text-slate-600 truncate">
               {open || !nextUp ? `${formatMoney(earned)} earned so far` : incentiveMessage(nextUp, formatMoney)}
             </span>
           </span>

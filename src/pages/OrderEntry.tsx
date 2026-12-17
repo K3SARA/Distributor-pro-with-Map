@@ -167,7 +167,7 @@ export const OrderEntry: React.FC<OrderEntryProps> = ({ onBack, onOrderCompleted
           {/* Customer Selection Card */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="w-full sm:w-7/12">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5">
+              <label className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mb-1.5">
                 <UserCheck className="w-3.5 h-3.5 text-blue-500" />
                 Select Customer / Store Account
               </label>
@@ -190,7 +190,7 @@ export const OrderEntry: React.FC<OrderEntryProps> = ({ onBack, onOrderCompleted
                 <span className={`text-lg font-bold ${selectedCustomer.outstandingBalance > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
                   {formatCurrency(selectedCustomer.outstandingBalance)}
                 </span>
-                <span className="text-[11px] text-slate-400 block">
+                <span className="text-xs text-slate-400 block">
                   Limit: {formatCurrency(selectedCustomer.creditLimit)}
                 </span>
               </div>
@@ -364,7 +364,7 @@ export const OrderEntry: React.FC<OrderEntryProps> = ({ onBack, onOrderCompleted
             {/* Payment & Delivery Note Controls */}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="font-bold text-slate-500 block mb-1">
                   Payment Terms
                 </label>
                 <select
@@ -379,7 +379,7 @@ export const OrderEntry: React.FC<OrderEntryProps> = ({ onBack, onOrderCompleted
               </div>
 
               <div>
-                <label className="font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="font-bold text-slate-500 block mb-1">
                   Delivery Notes
                 </label>
                 <input

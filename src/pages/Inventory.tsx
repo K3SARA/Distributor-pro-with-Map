@@ -47,7 +47,7 @@ const TileTooltip: React.FC<{
             : 'left-0 sm:left-1/2 sm:-translate-x-1/2 items-start sm:items-center'
         }`}
       >
-        <div className="bg-slate-900 text-white text-[11px] font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal">
+        <div className="bg-slate-900 text-white text-xs font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal">
           {text}
         </div>
         <div
@@ -137,7 +137,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 pb-4 sm:pb-6">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <Boxes className="w-4 h-4" />
             <span>{isHeadOffice ? 'Head Office Warehouse' : 'Step 1: Branch Stock'}</span>
           </div>
@@ -223,7 +223,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                     }
                   />
                 </div>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-200/60 text-emerald-900 font-mono">
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-200/60 text-emerald-900 font-mono">
                   Cost: Rs. 0.00
                 </span>
               </div>
@@ -327,7 +327,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
         <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
           <table className="w-full text-left border-collapse text-sm min-w-[680px]">
             <thead>
-              <tr className="bg-slate-50/80 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+              <tr className="bg-slate-50/80 text-slate-500 text-xs font-bold border-b border-slate-100">
                 <th className="px-7 py-4">SKU</th>
                 <th className="px-6 py-4">Product Name</th>
                 <th className="px-6 py-4">Category</th>
@@ -373,7 +373,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-xs text-slate-400">Pack: {p.unit}</span>
                           {p.isRawMaterial && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200/60 font-mono">
+                            <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200/60 font-mono">
                               Raw Material
                             </span>
                           )}
@@ -392,17 +392,17 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                       <td className="px-6 py-4 font-bold text-slate-900 font-mono">
                         {p.isRawMaterial ? (
                           <div className="flex flex-col">
-                            <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md w-fit">
+                            <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md w-fit">
                               Cost: {formatMoney(p.costPrice)}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-0.5 font-sans font-normal">
+                            <span className="text-xs text-slate-400 mt-0.5 font-sans font-normal">
                               No selling price
                             </span>
                           </div>
                         ) : (
                           <div className="flex flex-col">
                             <span>{formatMoney(p.unitPrice)}</span>
-                            <span className="text-[10px] text-slate-400 font-sans font-normal">
+                            <span className="text-xs text-slate-400 font-sans font-normal">
                               Cost: {formatMoney(p.costPrice)}
                             </span>
                           </div>
@@ -445,7 +445,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                                 {p.damageStock} Damaged
                               </span>
                             )}
-                            <span className="text-[10px] text-slate-400 font-mono">
+                            <span className="text-xs text-slate-400 font-mono">
                               (Total: {totalStock})
                             </span>
                           </div>
@@ -458,7 +458,7 @@ export const Inventory: React.FC<InventoryProps> = ({ onNavigateToSuppliers, cur
                             {totalInLorries} {p.unit}
                           </span>
                           {freeInLorries > 0 && (
-                            <span className="text-[10px] text-emerald-600 font-mono mt-0.5">
+                            <span className="text-xs text-emerald-600 font-mono mt-0.5">
                               ({regularInLorries} paid + {freeInLorries} free)
                             </span>
                           )}

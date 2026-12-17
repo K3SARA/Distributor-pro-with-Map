@@ -76,9 +76,9 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // e.g., "Rs. 1,500.00" or "$1,500.00"
       return currencyConfig.symbol === '$'
         ? `$${formattedNum}`
-        : `${currencyConfig.symbol} ${formattedNum}`;
+        : `${currencyConfig.symbol}\u00A0${formattedNum}`; // non-breaking space: "Rs." never wraps away from the number
     }
-    return `${formattedNum} ${currencyConfig.symbol}`;
+    return `${formattedNum}\u00A0${currencyConfig.symbol}`;
   };
 
   return (

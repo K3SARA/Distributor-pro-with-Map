@@ -383,11 +383,11 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <span>Direct Returns & Exchanges</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 uppercase tracking-wider">
+                <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">
                   Field Slip
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-500">Return damage/good items for replacement or next-bill credit</p>
+              <p className="text-xs text-slate-500">Return damage/good items for replacement or next-bill credit</p>
             </div>
           </div>
           <button
@@ -433,10 +433,10 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                   >
                     <div>
                       <div className="font-bold text-slate-900">{c.name}</div>
-                      <div className="text-[10px] text-slate-400">{c.code || c.phone || 'Customer'}</div>
+                      <div className="text-xs text-slate-400">{c.code || c.phone || 'Customer'}</div>
                     </div>
                     {(c.returnCreditBalance || 0) > 0 && (
-                      <span className="font-mono text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      <span className="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                         Credit: {formatMoney(c.returnCreditBalance || 0)}
                       </span>
                     )}
@@ -450,15 +450,15 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-slate-900">{customer.name}</span>
                   {customer.code && (
-                    <span className="text-[10px] font-mono text-slate-400">({customer.code})</span>
+                    <span className="text-xs font-mono text-slate-400">({customer.code})</span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-xs text-slate-500 mt-0.5">
                   {customer.phone || customer.deliveryAddress || 'On delivery route'}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Bill Credit</div>
+                <div className="text-xs font-bold text-slate-400">Next Bill Credit</div>
                 <div className="text-xs font-bold font-mono text-emerald-700">
                   {formatMoney(customer.returnCreditBalance || 0)}
                 </div>
@@ -470,12 +470,12 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
           {customer && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                   <PackageCheck className="w-3.5 h-3.5 text-amber-600" />
                   <span>1. Select Return Items (Damage / Good)</span>
                 </label>
                 {returnableProducts.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                     {returnableProducts.length} Eligible Items
                   </span>
                 )}
@@ -490,7 +490,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                 <div className="p-4 text-center bg-amber-50/40 border border-dashed border-amber-200 rounded-2xl space-y-1">
                   <History className="w-5 h-5 mx-auto text-amber-500" />
                   <p className="text-xs font-bold text-amber-900">No past purchase history</p>
-                  <p className="text-[11px] text-amber-700">
+                  <p className="text-xs text-amber-700">
                     Only products previously purchased in delivered bills can be returned.
                   </p>
                 </div>
@@ -532,7 +532,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                           >
                             <div className="min-w-0 pr-2">
                               <div className="font-bold text-slate-900 truncate">{rp.product.name}</div>
-                              <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono mt-0.5">
+                              <div className="flex items-center gap-2 text-xs text-slate-400 font-mono mt-0.5">
                                 <span>{rp.product.sku}</span>
                                 <span>•</span>
                                 <span className="text-emerald-700 font-medium">
@@ -551,14 +551,14 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                                 <div className="font-mono font-bold text-slate-700">
                                   {formatMoney(rp.latestUnitPrice)}
                                 </div>
-                                <div className="text-[9.5px] font-bold text-amber-800">
+                                <div className="text-xs font-bold text-amber-800">
                                   Max: {rp.maxReturnableQty} {rp.product.unit || 'pcs'}
                                 </div>
                               </div>
                               <button
                                 type="button"
                                 disabled={isMaxed || isZeroAvailable}
-                                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                                className={`px-2 py-1 rounded-lg text-xs font-bold transition ${
                                   isMaxed
                                     ? 'bg-slate-200 text-slate-500'
                                     : isZeroAvailable
@@ -582,7 +582,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
           {/* Return Lines Selected */}
           {returnLines.length > 0 && (
             <div className="space-y-2">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+              <div className="text-xs font-bold text-slate-500 flex items-center justify-between">
                 <span>Selected Items for Return ({returnLines.length})</span>
                 <span className="font-mono font-bold text-amber-700">Total: {formatMoney(totalReturnValue)}</span>
               </div>
@@ -593,7 +593,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 truncate">{line.name}</div>
-                        <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400 mt-0.5">
+                        <div className="flex items-center gap-2 text-xs font-mono text-slate-400 mt-0.5">
                           <span>{line.sku}</span>
                           <span>•</span>
                           <span className="text-amber-700 font-medium">Max: {line.maxReturnableQty}</span>
@@ -610,7 +610,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
 
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       {/* Condition Pill */}
-                      <div className="flex items-center gap-1 p-0.5 bg-slate-200/70 rounded-lg text-[10px] font-bold">
+                      <div className="flex items-center gap-1 p-0.5 bg-slate-200/70 rounded-lg text-xs font-bold">
                         <button
                           type="button"
                           onClick={() => handleTypeToggle(idx, 'DAMAGE')}
@@ -620,7 +620,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          💥 Damaged
+                          Damaged
                         </button>
                         <button
                           type="button"
@@ -631,7 +631,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          ✨ Good Resale
+                          Good Resale
                         </button>
                       </div>
 
@@ -669,7 +669,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                           key={tag}
                           type="button"
                           onClick={() => handleReasonQuickTag(idx, tag)}
-                          className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-md border transition cursor-pointer ${
+                          className={`text-xs font-semibold px-1.5 py-0.5 rounded-md border transition cursor-pointer ${
                             line.reason === tag
                               ? 'bg-amber-100 text-amber-900 border-amber-300'
                               : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
@@ -688,7 +688,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
           {/* Section 2: Settlement Method Switcher (Ultra Neat & Clean) */}
           {returnLines.length > 0 && (
             <div className="space-y-3 pt-1">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-600 block">
                 2. Choose Settlement Method
               </label>
 
@@ -725,19 +725,19 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-sm">
-                        🏷️
+                        
                       </div>
                       <div>
                         <span className="text-xs font-bold text-amber-950 block">
                           No replacement item available now?
                         </span>
-                        <span className="text-[11px] text-amber-800">
+                        <span className="text-xs text-amber-800">
                           Total return value of <strong>{formatMoney(totalReturnValue)}</strong> goes to next bill.
                         </span>
                       </div>
                     </div>
                   </div>
-                  <div className="text-[11px] text-amber-800 bg-white/80 p-2.5 rounded-xl border border-amber-200/60 flex items-center gap-2">
+                  <div className="text-xs text-amber-800 bg-white/80 p-2.5 rounded-xl border border-amber-200/60 flex items-center gap-2">
                     <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>When creating this customer's next delivery bill, a 1-click credit discount banner will appear automatically!</span>
                   </div>
@@ -752,7 +752,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                       <Package className="w-3.5 h-3.5 text-blue-600" />
                       <span>Select Replacement from Lorry Stock</span>
                     </span>
-                    <span className="text-[10px] font-mono text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md font-bold">
+                    <span className="text-xs font-mono text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md font-bold">
                       {lorryAvailableProducts.length} In Lorry
                     </span>
                   </div>
@@ -765,7 +765,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                       placeholder="Search available replacement items on lorry..."
                       value={replacementSearch}
                       onChange={e => setReplacementSearch(e.target.value)}
-                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-blue-200 rounded-xl text-xs placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-blue-200 rounded-xl text-xs placeholder-[#94a3b8] focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                   </div>
 
@@ -791,14 +791,14 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                           >
                             <div className="min-w-0 pr-2">
                               <span className="font-semibold text-slate-800 truncate block">{prod.name}</span>
-                              <span className="text-[10px] text-slate-400 font-mono">Stock: {prod.availableLorryQty} {prod.unit}</span>
+                              <span className="text-xs text-slate-400 font-mono">Stock: {prod.availableLorryQty} {prod.unit}</span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="font-mono font-bold text-slate-700 text-xs">{formatMoney(prod.unitPrice)}</span>
                               <button
                                 type="button"
                                 disabled={isMaxed}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                                   isMaxed ? 'bg-slate-200 text-slate-500' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
                                 }`}
                               >
@@ -814,7 +814,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                   {/* Chosen Replacement Lines */}
                   {replacementLines.length > 0 && (
                     <div className="space-y-1.5 pt-1">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                      <span className="text-xs font-bold text-slate-500 block">
                         Replacement Items ({replacementLines.length})
                       </span>
                       <div className="space-y-1.5 max-h-32 overflow-y-auto pr-0.5">
@@ -867,7 +867,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                     <div className="pt-1.5 border-t border-slate-100 flex justify-between items-center font-bold">
                       <span className="text-slate-800">Exchange Net Settlement:</span>
                       {netPayable === 0 && surplusCreditToNextBill === 0 ? (
-                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[11px] font-bold">
+                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-xs font-bold">
                           Even Item Swap (Rs. 0.00)
                         </span>
                       ) : netPayable > 0 ? (
@@ -875,7 +875,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                           Customer to Pay: {formatMoney(netPayable)}
                         </span>
                       ) : (
-                        <span className="text-emerald-700 font-mono font-bold text-[11px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        <span className="text-emerald-700 font-mono font-bold text-xs bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                           Surplus to Next Bill: {formatMoney(surplusCreditToNextBill)}
                         </span>
                       )}
@@ -885,7 +885,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
                   {/* Payment selector if customer owes difference */}
                   {netPayable > 0 && (
                     <div className="space-y-1 pt-1">
-                      <label className="text-[10px] font-bold text-slate-500 uppercase">Payment for Net Difference</label>
+                      <label className="text-xs font-bold text-slate-500">Payment for Net Difference</label>
                       <div className="grid grid-cols-3 gap-1">
                         {(['CASH', 'CREDIT', 'CHEQUE'] as const).map(m => (
                           <button
@@ -912,7 +912,7 @@ export const RepDirectReturnsModal: React.FC<RepDirectReturnsModalProps> = ({
           {/* Reference Book / Paper Slip (Optional) */}
           {returnLines.length > 0 && (
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase">Physical Slip / Book # (Optional)</label>
+              <label className="text-xs font-bold text-slate-400">Physical Slip / Book # (Optional)</label>
               <input
                 type="text"
                 placeholder="e.g. RET-0042 / EXC-012"

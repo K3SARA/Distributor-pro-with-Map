@@ -157,11 +157,11 @@ export const WipeDataModal: React.FC<{ onClose: () => void; onDone: (summary: st
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className={`text-sm font-bold ${c.id === 'ALL' ? 'text-rose-700' : 'text-slate-900'}`}>{c.title}</span>
-                      {lock && <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1"><Lock className="w-3 h-3" />{lock}</span>}
+                      {lock && <span className="text-xs font-semibold text-slate-500 flex items-center gap-1"><Lock className="w-3 h-3" />{lock}</span>}
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5">{isBranch ? branchText(c.removes) : c.removes}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{c.keeps}</p>
-                    <p className="text-[11px] font-semibold text-slate-500 mt-1">{preview ? countLine(c.id, preview, allBranches) : 'Counting…'}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{c.keeps}</p>
+                    <p className="text-xs font-semibold text-slate-500 mt-1">{preview ? countLine(c.id, preview, allBranches) : 'Counting…'}</p>
                   </div>
                 </label>
               );

@@ -155,11 +155,11 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <span>Direct Outstanding Collection</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 uppercase tracking-wider">
+                <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
                   Mobile
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-500">Collect payment against shop credit balance</p>
+              <p className="text-xs text-slate-500">Collect payment against shop credit balance</p>
             </div>
           </div>
           <button
@@ -208,15 +208,15 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                     >
                       <div>
                         <div className="font-bold text-slate-900">{c.name}</div>
-                        <div className="text-[10px] text-slate-400">{c.code || c.phone || 'Angoda'}</div>
+                        <div className="text-xs text-slate-400">{c.code || c.phone || 'Angoda'}</div>
                       </div>
                       <div className="text-right">
                         {c.outstandingBalance > 0 ? (
-                          <span className="font-mono font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded text-[11px]">
+                          <span className="font-mono font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded text-xs">
                             {formatMoney(c.outstandingBalance)}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-emerald-600 font-bold">Clear</span>
+                          <span className="text-xs text-emerald-600 font-bold">Clear</span>
                         )}
                       </div>
                     </button>
@@ -230,15 +230,15 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-slate-900">{customer.name}</span>
                   {customer.code && (
-                    <span className="text-[10px] font-mono text-slate-400">({customer.code})</span>
+                    <span className="text-xs font-mono text-slate-400">({customer.code})</span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-xs text-slate-500 mt-0.5">
                   {customer.phone || customer.deliveryAddress || 'On delivery route'}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Due Balance</div>
+                <div className="text-xs font-bold text-slate-400">Due Balance</div>
                 <div className="text-sm font-black font-mono text-rose-600">
                   {formatMoney(outstanding)}
                 </div>
@@ -248,7 +248,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
 
           {/* Payment Method Selector */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Payment Method</label>
+            <label className="text-xs font-bold text-slate-500">Payment Method</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -259,7 +259,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                <span>💵 Cash</span>
+                <span>Cash</span>
               </button>
               <button
                 type="button"
@@ -270,7 +270,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                <span>📑 Cheque</span>
+                <span>Cheque</span>
               </button>
               <button
                 type="button"
@@ -281,7 +281,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                <span>🏦 Transfer</span>
+                <span>Transfer</span>
               </button>
             </div>
           </div>
@@ -289,7 +289,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
           {/* Amount Input & Quick Chips */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <label className="text-xs font-bold text-slate-500">
                 Collected Amount
               </label>
               {outstanding > 0 && (
@@ -297,14 +297,14 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                   <button
                     type="button"
                     onClick={() => handleQuickAmount(outstanding)}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 transition"
+                    className="text-xs font-bold px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 transition"
                   >
                     Full Due
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickAmount(Math.round(outstanding / 2))}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                    className="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                   >
                     50%
                   </button>
@@ -323,7 +323,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
               />
             </div>
             {outstanding > 0 && numAmount > 0 && (
-              <div className="text-[11px] text-slate-500 flex items-center justify-between px-1">
+              <div className="text-xs text-slate-500 flex items-center justify-between px-1">
                 <span>Remaining Due:</span>
                 <span className="font-mono font-bold text-slate-700">{formatMoney(remaining)}</span>
               </div>
@@ -335,7 +335,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
             <div className="p-3 bg-amber-50/60 border border-amber-200/80 rounded-2xl space-y-2.5 animate-fadeIn">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-amber-900 uppercase">Cheque No. *</label>
+                  <label className="text-xs font-bold text-amber-900">Cheque No. *</label>
                   <input
                     type="text"
                     placeholder="CHQ-00123"
@@ -345,7 +345,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-amber-900 uppercase">Bank Name</label>
+                  <label className="text-xs font-bold text-amber-900">Bank Name</label>
                   <input
                     type="text"
                     placeholder="BOC / Commercial"
@@ -356,7 +356,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                 </div>
               </div>
               <div>
-                <label className="text-[10px] font-bold text-amber-900 uppercase">Cheque Realization Date</label>
+                <label className="text-xs font-bold text-amber-900">Cheque Realization Date</label>
                 <input
                   type="date"
                   value={chequeDate}
@@ -370,7 +370,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
           {/* Unpaid Bills Summary (Collapsible if present) */}
           {unpaidBills.length > 0 && (
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+              <div className="text-xs font-bold text-slate-500 flex items-center justify-between">
                 <span>Bills Being Settled ({unpaidBills.length})</span>
                 <span className="text-emerald-700">Auto-allocated FIFO</span>
               </div>
@@ -378,7 +378,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
                 {unpaidBills.map(b => {
                   const billDue = (b.balanceAmount ?? 0) > 0 ? (b.balanceAmount ?? 0) : Math.max(0, b.netTotal - (b.paidAmount || 0));
                   return (
-                    <div key={b.id} className="flex items-center justify-between text-[11px] font-mono text-slate-600">
+                    <div key={b.id} className="flex items-center justify-between text-xs font-mono text-slate-600">
                       <span>{b.orderNumber}</span>
                       <span className="font-bold text-slate-800">{formatMoney(billDue)}</span>
                     </div>
@@ -390,7 +390,7 @@ export const RepDirectCollectionModal: React.FC<RepDirectCollectionModalProps> =
 
           {/* Optional Note */}
           <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase">Notes / Reference (Optional)</label>
+            <label className="text-xs font-bold text-slate-400">Notes / Reference (Optional)</label>
             <input
               type="text"
               placeholder="e.g. Collected on shop counter"

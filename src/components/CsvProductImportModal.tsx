@@ -304,7 +304,7 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-slate-900">Bulk Stock & Product CSV Import</h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 tracking-wide uppercase">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 tracking-wide">
                   Admin Only
                 </span>
               </div>
@@ -331,7 +331,7 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
                 <FileSpreadsheet className="w-4 h-4 text-blue-600" />
                 Standard CSV Columns
               </h3>
-              <p className="text-[11px] text-blue-700">
+              <p className="text-xs text-blue-700">
                 Headers supported: <span className="font-mono font-medium">SKU, Name, Category, Unit, CostPrice, UnitPrice, CurrentStock, FreeStock, MinStockAlert, Barcode</span>
               </p>
             </div>
@@ -390,7 +390,7 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
                   />
                   <div>
                     <div className="text-xs font-bold text-slate-900">Overwrite Physical Stock</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
+                    <div className="text-xs text-slate-500 mt-0.5">
                       Sets warehouse stock exactly equal to the CSV quantity (Recommended for stock audit take).
                     </div>
                   </div>
@@ -411,7 +411,7 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
                   />
                   <div>
                     <div className="text-xs font-bold text-slate-900">Add / Increment to Stock</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
+                    <div className="text-xs text-slate-500 mt-0.5">
                       Adds the CSV quantity on top of existing on-hand stock (Recommended for inbound bulk shipments).
                     </div>
                   </div>
@@ -424,19 +424,19 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
           {parsedRows.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <h3 className="text-xs font-bold text-slate-500">
                   Data Preview & Verification ({parsedRows.length} rows detected)
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
                     +{newCount} New
                   </span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
                     ↻ {updateCount} Updates
                   </span>
                   {errorCount > 0 && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">
-                      ⚠ {errorCount} Invalid
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">
+                      {errorCount} Invalid
                     </span>
                   )}
                 </div>
@@ -465,15 +465,15 @@ export const CsvProductImportModal: React.FC<CsvProductImportModalProps> = ({
                       >
                         <td className="py-2 px-3">
                           {!row.isValid ? (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-900" title={row.errorMessage}>
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-900" title={row.errorMessage}>
                               Error: {row.errorMessage}
                             </span>
                           ) : row.isExisting ? (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
                               Update Existing
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
                               New Product
                             </span>
                           )}

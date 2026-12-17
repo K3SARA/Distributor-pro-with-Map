@@ -48,6 +48,8 @@ export default {
           border: 'rgba(0,0,0,0.08)'
         },
         slate: {
+          // Darker than Tailwind's default (#94a3b8) so small grey text is readable on white.
+          '400': '#6b7789',
           '750': '#293548',
         }
       },
@@ -62,7 +64,10 @@ export default {
           'Arial',
           'sans-serif'
         ],
+        // Numbers and codes use the normal font with even-width digits (see index.css),
+        // which reads friendlier than a typewriter font.
         mono: [
+          '"Plus Jakarta Sans"',
           '"JetBrains Mono"',
           'ui-monospace',
           'SFMono-Regular',

@@ -123,7 +123,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-500 space-y-3">
         <RefreshCw className="w-8 h-8 animate-spin text-blue-600" />
-        <p className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+        <p className="text-xs font-bold text-slate-700 tracking-wide">
           Calculating Distributor Comparative Metrics...
         </p>
       </div>
@@ -167,7 +167,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
         {/* Top Performer Card */}
         <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-white border border-amber-200/70 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-bold text-amber-800 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-amber-600" />
               #1 Ranked Branch
             </span>
@@ -179,7 +179,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
             <h3 className="text-base font-black text-slate-900 leading-snug">
               {topPerformer ? topPerformer.name : 'No Active Branch'}
             </h3>
-            <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+            <p className="text-xs text-slate-500 font-mono mt-0.5">
               {topPerformer ? `${topPerformer.code} • ${topPerformer.city || 'Territory'}` : 'Awaiting Data'}
             </p>
           </div>
@@ -194,7 +194,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
         {/* Network Inward PO Volume */}
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Branch POs</span>
+            <span className="text-xs font-bold text-slate-500">Total Branch POs</span>
             <div className="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <ShoppingCart className="w-3.5 h-3.5" />
             </div>
@@ -203,7 +203,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
             <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
               {formatMoney(summary?.networkTotalPOValue || 0)}
             </span>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Across all distributor purchase orders
             </p>
           </div>
@@ -218,7 +218,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
         {/* Total Stock in Field */}
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Network Warehouse Stock</span>
+            <span className="text-xs font-bold text-slate-500">Network Warehouse Stock</span>
             <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <Package className="w-3.5 h-3.5" />
             </div>
@@ -228,7 +228,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
               {summary?.networkTotalStockUnits || 0}
               <span className="text-xs font-normal text-slate-500 ml-1.5">units</span>
             </span>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Held in regional distributor hubs
             </p>
           </div>
@@ -243,7 +243,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
         {/* Retail Outlets & Sales Reps */}
         <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Distributor Fleet Force</span>
+            <span className="text-xs font-bold text-slate-500">Distributor Fleet Force</span>
             <div className="w-7 h-7 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
               <Users className="w-3.5 h-3.5" />
             </div>
@@ -253,7 +253,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
               {distributors.reduce((acc, d) => acc + d.activeRepsCount, 0)}
               <span className="text-xs font-normal text-slate-500 ml-1.5">sales reps</span>
             </span>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Serving {distributors.reduce((acc, d) => acc + d.totalCustomersCount, 0)} registered outlets
             </p>
           </div>
@@ -275,13 +275,13 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search branch name, code, manager, city..."
-            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
+            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-[#94a3b8] focus:outline-none focus:border-blue-500 focus:bg-white transition"
           />
         </div>
 
         {/* Quick Sorting Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-semibold text-slate-600">
-          <span className="text-slate-400 uppercase tracking-wider text-[10px] mr-1">Sort By:</span>
+        <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold text-slate-600">
+          <span className="text-slate-400 text-xs mr-1">Sort By:</span>
           <button
             type="button"
             onClick={() => handleSort('rank')}
@@ -326,7 +326,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+              <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold text-xs">
                 <th className="py-3 px-4 w-14 text-center">Rank</th>
                 <th className="py-3 px-4">Distributor Branch</th>
                 <th className="py-3 px-4 text-right">PO Order Volume</th>
@@ -382,12 +382,12 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                       {/* Distributor Branch */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
+                          <span className="font-mono text-xs font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
                             {dist.code}
                           </span>
                           <span className="font-bold text-slate-900">{dist.name}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-xs text-slate-500 mt-0.5">
                           {dist.city || 'Colombo'} • {dist.contactPerson || 'Branch Manager'}
                         </div>
                       </td>
@@ -397,7 +397,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                         <span className="font-black text-slate-900 font-mono block">
                           {formatMoney(dist.totalPOValue)}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           {dist.totalPOsCount} POs filed
                         </span>
                       </td>
@@ -406,7 +406,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                       <td className="py-3.5 px-4 text-center">
                         <div className="inline-flex flex-col items-center">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                               dist.fulfillmentRate === 100
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : dist.fulfillmentRate >= 50
@@ -416,7 +416,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                           >
                             {dist.fulfillmentRate}% Fulfilled
                           </span>
-                          <span className="text-[10px] text-slate-400 mt-0.5 font-mono">
+                          <span className="text-xs text-slate-400 mt-0.5 font-mono">
                             {dist.fulfilledPOsCount} / {dist.totalPOsCount} orders
                           </span>
                         </div>
@@ -431,9 +431,9 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                           title="Click to view itemized product stock breakdown"
                         >
                           <span className="font-bold text-slate-900 font-mono block group-hover:text-blue-700 transition-colors">
-                            {dist.totalStockUnits} <span className="text-[10px] font-normal text-slate-500">units</span>
+                            {dist.totalStockUnits} <span className="text-xs font-normal text-slate-500">units</span>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-mono group-hover:text-blue-600 transition-colors">
+                          <span className="text-xs text-slate-400 font-mono group-hover:text-blue-600 transition-colors">
                             {formatMoney(dist.stockValuation)}
                           </span>
                         </button>
@@ -444,7 +444,7 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                         <span className="font-bold text-slate-900 font-mono block">
                           {formatMoney(dist.totalSales)}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           {dist.totalOrdersCount} customer bills
                         </span>
                       </td>
@@ -454,14 +454,14 @@ export const DistributorComparativeLeaderboard: React.FC<DistributorComparativeL
                         <span className="font-semibold text-slate-800 text-xs block">
                           {dist.activeRepsCount} reps
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           {dist.totalCustomersCount} outlets
                         </span>
                       </td>
 
                       {/* Performance Badge */}
                       <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
                           {dist.performanceBadge}
                         </span>
                       </td>

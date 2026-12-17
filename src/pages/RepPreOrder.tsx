@@ -242,7 +242,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
         )}
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-bold text-slate-900 truncate">{title}</div>
-          {subtitle && <div className="text-[11px] text-slate-500 truncate">{subtitle}</div>}
+          {subtitle && <div className="text-xs text-slate-500 truncate">{subtitle}</div>}
         </div>
         {!onBack && (
           <>
@@ -303,7 +303,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
                 className="w-full px-4 py-3.5 flex items-center gap-3 text-left active:bg-slate-50">
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold text-slate-900 truncate">{c.name}</div>
-                  <div className="text-[11px] text-slate-500 truncate">{c.route?.name || c.deliveryAddress}</div>
+                  <div className="text-xs text-slate-500 truncate">{c.route?.name || c.deliveryAddress}</div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-300" />
               </button>
@@ -374,12 +374,12 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
                     <div className="mt-2 flex items-center justify-end gap-2">
                       {showFree ? (
                         <>
-                          <span className="text-[11px] text-slate-500">Free <span className="text-slate-400">({freeLeft} left)</span></span>
+                          <span className="text-xs text-slate-500">Free <span className="text-slate-400">({freeLeft} left)</span></span>
                           <QtyStepper small value={line.freeQuantity} max={freeLeft} onChange={v => setLine(p.id, { freeQuantity: v })} />
                         </>
                       ) : freeLeft > 0 ? (
                         <button type="button" onClick={() => setFreeOpen(prev => new Set(prev).add(p.id))}
-                          className="h-7 px-2.5 rounded-xl bg-[#FBF6E7] text-[#8A6B12] text-[11px] font-bold flex items-center gap-1">
+                          className="h-7 px-2.5 rounded-xl bg-[#FBF6E7] text-[#8A6B12] text-xs font-bold flex items-center gap-1">
                           <Gift className="w-3.5 h-3.5" /> + free
                         </button>
                       ) : null}
@@ -393,7 +393,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
         <footer className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200/80">
           <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="text-[11px] text-slate-500">{count} item{count === 1 ? '' : 's'}</div>
+              <div className="text-xs text-slate-500">{count} item{count === 1 ? '' : 's'}</div>
               <div className="text-base font-bold text-slate-900">{formatMoney(subtotal)}</div>
             </div>
             <button type="button" disabled={count === 0} onClick={() => setView('review')}
@@ -453,7 +453,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
           </section>
 
           <section className="bg-white rounded-3xl border border-slate-200/80 p-4 space-y-3">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Payment</div>
+            <div className="text-xs font-bold text-slate-400">Payment</div>
             <div className="grid grid-cols-3 gap-2">
               {PAYMENTS.map(p => (
                 <button key={p.id} type="button" onClick={() => setPayment(p.id)}
@@ -513,9 +513,9 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
       <div className="px-4 py-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-slate-900 truncate">{po.customer?.name}</div>
-          <div className="text-[11px] text-slate-500">{formatMoney(po.estimatedTotal)} · {po.itemCount} item{po.itemCount === 1 ? '' : 's'}</div>
+          <div className="text-xs text-slate-500">{formatMoney(po.estimatedTotal)} · {po.itemCount} item{po.itemCount === 1 ? '' : 's'}</div>
         </div>
-        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${chip.className}`}>{chip.label}</span>
+        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${chip.className}`}>{chip.label}</span>
         {po.status === 'PENDING' && (
           <button type="button" onClick={() => cancelMine(po)} disabled={cancellingId === po.id}
             className="text-[12px] font-semibold text-rose-600 px-1 disabled:opacity-40">
@@ -535,7 +535,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
         ) : (
           <>
             <section>
-              <div className="px-1 pb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Today</div>
+              <div className="px-1 pb-2 text-xs font-bold text-slate-400">Today</div>
               <div className="bg-white rounded-3xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
                 {todays.length === 0 && <div className="p-6 text-center text-sm text-slate-400">No pre-orders today</div>}
                 {todays.map(po => <Row key={po.id} po={po} />)}
@@ -543,7 +543,7 @@ export const RepPreOrder: React.FC<RepPreOrderProps> = ({ user, onLogout }) => {
             </section>
             {earlier.length > 0 && (
               <section>
-                <div className="px-1 pb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Earlier</div>
+                <div className="px-1 pb-2 text-xs font-bold text-slate-400">Earlier</div>
                 <div className="bg-white rounded-3xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
                   {earlier.map(po => <Row key={po.id} po={po} />)}
                 </div>

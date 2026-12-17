@@ -52,7 +52,7 @@ const TileTooltip: React.FC<{
             : 'left-0 sm:left-1/2 sm:-translate-x-1/2 items-start sm:items-center'
         }`}
       >
-        <div className="bg-slate-900 text-white text-[11px] font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal normal-case tracking-normal">
+        <div className="bg-slate-900 text-white text-xs font-medium py-1.5 px-2.5 rounded-lg shadow-xl text-center leading-snug w-48 sm:w-56 whitespace-normal normal-case tracking-normal">
           {text}
         </div>
         <div
@@ -426,7 +426,7 @@ export const Suppliers: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
             <Building2 className="w-4 h-4" />
             <span>Procurement & Inbound Supply Chain</span>
           </div>
@@ -485,7 +485,7 @@ export const Suppliers: React.FC = () => {
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 Active Suppliers
               </span>
               <TileTooltip align="left" text="FMCG Brands & Refineries" />
@@ -503,7 +503,7 @@ export const Suppliers: React.FC = () => {
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 Inbound GRNs Processed
               </span>
               <TileTooltip align="right" text="Wired to Warehouse Inventory" />
@@ -521,7 +521,7 @@ export const Suppliers: React.FC = () => {
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 Total Inward Procurement
               </span>
               <TileTooltip align="left" text="All-time Stock Purchases" />
@@ -539,7 +539,7 @@ export const Suppliers: React.FC = () => {
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 Outstanding Payables
               </span>
               <TileTooltip align="right" text="Owed to suppliers for credit terms" />
@@ -635,7 +635,7 @@ export const Suppliers: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                           {supplier.paymentTerms || 'NET 30'}
                         </span>
                         <button
@@ -662,18 +662,18 @@ export const Suppliers: React.FC = () => {
                             Rep: {supplier.contactPerson}
                           </div>
                         )}
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-600">
+                        <div className="flex items-center gap-1.5 font-mono text-xs text-slate-600">
                           <Phone className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                           <span>{supplier.phone}</span>
                         </div>
                         {supplier.email && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 truncate">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600 truncate">
                             <Mail className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                             <span className="truncate">{supplier.email}</span>
                           </div>
                         )}
                         {supplier.address && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600">
                             <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                             <span className="truncate">{supplier.address}, {supplier.city}</span>
                           </div>
@@ -693,7 +693,7 @@ export const Suppliers: React.FC = () => {
                           {formatMoney(supplier.outstandingBalance)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-200/60">
+                      <div className="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-200/60">
                         <span>Supplied Products: {supplier._count?.products || 0}</span>
                         <span>GRNs: {supplier._count?.purchaseOrders || 0}</span>
                       </div>
@@ -759,7 +759,7 @@ export const Suppliers: React.FC = () => {
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              <h3 className="text-sm font-bold text-slate-900">
                 Inbound Goods Received Notes (GRN Ledger)
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -783,7 +783,7 @@ export const Suppliers: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500">
                     <th className="py-3 px-3">GRN Number</th>
                     <th className="py-3 px-3">Supplier Invoice #</th>
                     <th className="py-3 px-3">Supplier</th>
@@ -821,7 +821,7 @@ export const Suppliers: React.FC = () => {
                         </td>
                         <td className="py-3 px-3 text-center">
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${
+                            className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                               po.paymentStatus === 'PAID'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : po.paymentStatus === 'PARTIAL'
@@ -886,7 +886,7 @@ export const Suppliers: React.FC = () => {
               {/* Top row: Supplier & Supplier Physical Invoice # */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Wholesale Supplier *
                   </label>
                   <select
@@ -905,7 +905,7 @@ export const Suppliers: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Supplier Invoice / Bill #
                   </label>
                   <input
@@ -921,7 +921,7 @@ export const Suppliers: React.FC = () => {
               {/* Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Shipment Arrival Date
                   </label>
                   <input
@@ -936,7 +936,7 @@ export const Suppliers: React.FC = () => {
               {/* Line Items Table */}
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  <span className="text-xs font-bold text-slate-500 block">
                     Received Products & Purchase Unit Costs
                   </span>
                   <button
@@ -1035,12 +1035,12 @@ export const Suppliers: React.FC = () => {
 
               {/* Payment Settlement for GRN */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                <span className="text-xs font-bold text-slate-500 block">
                   Supplier Payment & Credit Terms
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       Payment Status
                     </label>
                     <select
@@ -1055,7 +1055,7 @@ export const Suppliers: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       Payment Method
                     </label>
                     <select
@@ -1070,7 +1070,7 @@ export const Suppliers: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">
+                    <label className="text-xs font-bold text-slate-500 block mb-1">
                       Amount Paid Now
                     </label>
                     <input
@@ -1099,7 +1099,7 @@ export const Suppliers: React.FC = () => {
               <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-6">
                   <div>
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Inward Units
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-800">
@@ -1107,7 +1107,7 @@ export const Suppliers: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Total Invoice Amount
                     </span>
                     <span className="font-mono text-xl font-bold text-emerald-600">
@@ -1171,7 +1171,7 @@ export const Suppliers: React.FC = () => {
             <form onSubmit={handleSubmitSupplier} className="p-6 space-y-3.5 overflow-y-auto">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Code *
                   </label>
                   <input
@@ -1184,7 +1184,7 @@ export const Suppliers: React.FC = () => {
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Company / Brand Name *
                   </label>
                   <input
@@ -1200,7 +1200,7 @@ export const Suppliers: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Contact Person
                   </label>
                   <input
@@ -1212,7 +1212,7 @@ export const Suppliers: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Contact Phone *
                   </label>
                   <input
@@ -1227,7 +1227,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Email Address
                 </label>
                 <input
@@ -1241,7 +1241,7 @@ export const Suppliers: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     Factory / Warehouse Address
                   </label>
                   <input
@@ -1253,7 +1253,7 @@ export const Suppliers: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-slate-500 block mb-1">
                     City
                   </label>
                   <input
@@ -1267,7 +1267,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Default Payment Terms
                 </label>
                 <select
@@ -1342,7 +1342,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Payment Amount *
                 </label>
                 <input
@@ -1359,7 +1359,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Payment Method
                 </label>
                 <select
@@ -1374,7 +1374,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-slate-500 block mb-1">
                   Reference / Memo
                 </label>
                 <input
@@ -1434,18 +1434,18 @@ export const Suppliers: React.FC = () => {
             <div className="p-6 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-2 gap-3 text-xs p-3 bg-slate-50 rounded-2xl border border-slate-100">
                 <div>
-                  <span className="text-slate-400 block font-bold uppercase text-[10px]">Supplier Invoice</span>
+                  <span className="text-slate-400 block font-bold text-xs">Supplier Invoice</span>
                   <span className="font-mono font-bold text-slate-800">{viewingGRN.supplierInvoiceNumber || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-bold uppercase text-[10px]">Payment Status</span>
+                  <span className="text-slate-400 block font-bold text-xs">Payment Status</span>
                   <span className="font-semibold text-emerald-700">{viewingGRN.paymentStatus} ({viewingGRN.paymentMethod})</span>
                 </div>
               </div>
 
               <div className="border border-slate-200 rounded-2xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-500 font-bold uppercase text-[10px]">
+                  <thead className="bg-slate-100 text-slate-500 font-bold text-xs">
                     <tr>
                       <th className="p-2.5">Product</th>
                       <th className="p-2.5 text-center">Inward Qty</th>
@@ -1475,7 +1475,7 @@ export const Suppliers: React.FC = () => {
               </div>
 
               <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-                <span className="text-xs font-bold text-slate-500 uppercase">Total Invoice:</span>
+                <span className="text-xs font-bold text-slate-500">Total Invoice:</span>
                 <span className="font-mono text-lg font-bold text-slate-900">
                   {formatMoney(viewingGRN.totalAmount)}
                 </span>

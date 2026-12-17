@@ -34,7 +34,7 @@ const STATUS_STYLE: Record<PreOrderStatus, string> = {
   CANCELLED: 'bg-slate-100 text-slate-400'
 };
 const StatusChip: React.FC<{ status: PreOrderStatus }> = ({ status }) => (
-  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[status]}`}>
+  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[status]}`}>
     {(status === 'CONFIRMED' || status === 'FULFILLED') && <Check className="w-3 h-3" />}
     {STATUS_LABEL[status]}
   </span>
@@ -121,7 +121,7 @@ export const PreOrders: React.FC = () => {
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Pre-Orders</h1>
-        <p className="text-sm text-slate-400 mt-1">Take orders, load the lorry, then confirm what was delivered.</p>
+        <p className="text-sm text-slate-500 mt-1">Take orders, load the lorry, then confirm what was delivered.</p>
       </div>
 
       <div className="grid grid-cols-3 gap-2 p-1.5 bg-white rounded-3xl border border-slate-200/80">
@@ -511,7 +511,7 @@ const LoadStep: React.FC<{ overview: PreOrderOverview | null; onChanged: () => v
           <>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-slate-400 uppercase tracking-wide">
+                <tr className="text-left text-xs text-slate-400 tracking-wide">
                   <th className="px-5 pt-5 pb-3 font-semibold">Item</th>
                   <th className="px-3 pt-5 pb-3 font-semibold text-right">Qty</th>
                   <th className="px-3 pt-5 pb-3 font-semibold text-right">Free</th>
@@ -636,7 +636,7 @@ const LoadingListPrint: React.FC<{ summary: PreOrderSummary; onClose: () => void
             <p className="text-center font-bold">{settings?.companyName || BRAND.legalName}</p>
             <p className="text-center font-bold text-base mt-1">LOADING LIST</p>
             <p className="text-center">{summary.vehicleNumber}{summary.driverName ? ` - ${summary.driverName}` : ''}</p>
-            <p className="text-center text-[11px]">{printedAt}</p>
+            <p className="text-center text-xs">{printedAt}</p>
             <div className="receipt-divider-double border-t-2 border-double border-slate-400 my-2" />
             <div className="flex justify-between font-bold"><span>Item</span><span>Qty&nbsp;&nbsp;Free</span></div>
             <div className="receipt-divider border-t border-dashed border-slate-400 my-1" />
@@ -979,7 +979,7 @@ const ConfirmSheet: React.FC<{
       </ul>
 
       <div className="mt-5">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Payment</p>
+        <p className="text-xs font-semibold text-slate-400 tracking-wide mb-2">Payment</p>
         <div className="flex gap-2">
           {(['CASH', 'CREDIT', 'CHEQUE'] as PaymentMethod[]).map(p => (
             <Pill key={p} active={payment === p} onClick={() => { setPayment(p); setPinFor(null); }}>

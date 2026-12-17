@@ -585,7 +585,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <h1 className="text-sm font-bold text-slate-900 tracking-tight leading-none">
                 Live Fleet Map
               </h1>
-              <span className="text-[10px] font-medium text-emerald-600 flex items-center gap-1 mt-0.5">
+              <span className="text-xs font-medium text-emerald-600 flex items-center gap-1 mt-0.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 GPS Active
               </span>
@@ -615,7 +615,7 @@ export const MapView: React.FC<MapViewProps> = ({
             placeholder="Search store, plate, driver..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full text-xs text-slate-900 bg-transparent placeholder-slate-400 focus:outline-none font-medium"
+            className="w-full text-xs text-slate-900 bg-transparent placeholder-[#94a3b8] focus:outline-none font-medium"
           />
           {searchQuery && (
             <button
@@ -720,7 +720,7 @@ export const MapView: React.FC<MapViewProps> = ({
           {routeOptimization.savedDistanceKm > 0 && (
             <>
               <span className="text-white/40">•</span>
-              <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30 shrink-0">
+              <span className="text-xs font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30 shrink-0">
                 Saved {routeOptimization.savedDistanceKm} km
               </span>
             </>
@@ -780,7 +780,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 <div className="text-base font-black tracking-tight flex items-center gap-2">
                   {selectedLorry.vehicleNumber}
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                    className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                       selectedLorry.isOnline
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                         : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
@@ -808,7 +808,7 @@ export const MapView: React.FC<MapViewProps> = ({
             {/* Driver Contact & Route */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5">
                   Route
                 </span>
                 <span className="font-bold text-slate-800">
@@ -817,7 +817,7 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
 
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5">
                   Last Ping
                 </span>
                 <span className="font-bold text-slate-800 flex items-center gap-1">
@@ -832,7 +832,7 @@ export const MapView: React.FC<MapViewProps> = ({
             {/* Sales Performance Today */}
             <div className="bg-blue-50/70 border border-blue-200/70 rounded-2xl p-3.5 flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-blue-700 block uppercase tracking-wider">
+                <span className="text-xs font-bold text-blue-700 block">
                   Today's Route Sales
                 </span>
                 <span className="text-xl font-black text-slate-900">
@@ -849,7 +849,7 @@ export const MapView: React.FC<MapViewProps> = ({
             {/* Morning Loaded Stock Summary */}
             {selectedLorry.currentLoading && (
               <div className="text-xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <span className="text-xs font-bold text-slate-400 block mb-1">
                   Active Morning Load ({selectedLorry.currentLoading.loadingNumber})
                 </span>
                 <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70 text-slate-700 flex justify-between">
@@ -946,9 +946,9 @@ export const MapView: React.FC<MapViewProps> = ({
                   : 'bg-emerald-50 border-emerald-200 text-emerald-900'
               }`}
             >
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-1">
+              <div className="flex items-center justify-between text-xs font-bold mb-1">
                 <span>Outstanding Credit</span>
-                <span className="text-[10px] font-semibold">
+                <span className="text-xs font-semibold">
                   Limit: {formatMoney(selectedCustomer.creditLimit)}
                 </span>
               </div>
@@ -960,7 +960,7 @@ export const MapView: React.FC<MapViewProps> = ({
             {/* Address & Route */}
             <div className="space-y-2 text-xs">
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                <span className="text-xs font-bold text-slate-400 block mb-0.5">
                   Delivery Address
                 </span>
                 <span className="font-semibold text-slate-800">
@@ -970,7 +970,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-slate-50 p-2 rounded-xl border border-slate-200/70">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                  <span className="text-xs font-bold text-slate-400 block mb-0.5">
                     Route
                   </span>
                   <span className="font-bold text-slate-800">
@@ -979,7 +979,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 </div>
 
                 <div className="bg-slate-50 p-2 rounded-xl border border-slate-200/70">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                  <span className="text-xs font-bold text-slate-400 block mb-0.5">
                     Tier
                   </span>
                   <span className="font-bold text-slate-800">
@@ -1023,7 +1023,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <h3 className="font-bold text-slate-900 text-sm">
                 Unpinned Stores ({unpinnedCustomers.length})
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Click "Pin" then tap location on map
               </p>
             </div>
@@ -1045,10 +1045,10 @@ export const MapView: React.FC<MapViewProps> = ({
                   <div className="text-xs font-bold text-slate-900 truncate">
                     {customer.name}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-xs text-slate-500 truncate">
                     {customer.deliveryAddress}
                   </div>
-                  <div className="text-[10px] text-blue-600 font-semibold mt-0.5">
+                  <div className="text-xs text-blue-600 font-semibold mt-0.5">
                     {customer.route?.code || 'No route'}
                   </div>
                 </div>

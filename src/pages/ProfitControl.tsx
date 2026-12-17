@@ -127,7 +127,7 @@ const RouteProfitTab: React.FC = () => {
                         <div className="relative h-6">
                           <div className="absolute inset-y-0 left-1/2 w-px bg-slate-300" />
                           <div className="absolute inset-y-1 rounded" style={{ background: r.netProfit >= 0 ? SERIES[2] : SERIES[7], width: `${w}%`, left: r.netProfit >= 0 ? '50%' : `${50 - w}%` }} />
-                          <span className={`absolute top-1/2 -translate-y-1/2 text-[11px] font-semibold tabular-nums text-slate-800 whitespace-nowrap ${r.netProfit >= 0 ? '' : 'text-right'}`}
+                          <span className={`absolute top-1/2 -translate-y-1/2 text-xs font-semibold tabular-nums text-slate-800 whitespace-nowrap ${r.netProfit >= 0 ? '' : 'text-right'}`}
                             style={r.netProfit >= 0 ? { left: `calc(50% + ${w}% + 6px)` } : { right: `calc(50% + ${w}% + 6px)` }}>
                             {formatMoney(r.netProfit)}
                           </span>
@@ -136,7 +136,7 @@ const RouteProfitTab: React.FC = () => {
                     );
                   })}
                 </div>
-                <div className="flex justify-between text-[10.5px] text-slate-400 mt-3 px-1"><span>Loss</span><span>Profit</span></div>
+                <div className="flex justify-between text-xs text-slate-400 mt-3 px-1"><span>Loss</span><span>Profit</span></div>
               </Panel>
 
               <Panel title="Where each rupee of sales goes" note="Share of each route's net sales. A route with a loss shows its costs over 100%.">
@@ -171,7 +171,7 @@ const RouteProfitTab: React.FC = () => {
               <div className="overflow-x-auto -mx-5">
                 <table className="w-full text-xs min-w-[980px]">
                   <thead>
-                    <tr className="text-left text-[10.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                    <tr className="text-left text-xs tracking-wide text-slate-500 border-b border-slate-200">
                       <th className="py-2 pl-5 pr-2 font-semibold">Route</th>
                       <th className="py-2 px-2 font-semibold text-right">Bills</th>
                       <th className="py-2 px-2 font-semibold text-right">Net sales</th>
@@ -193,17 +193,17 @@ const RouteProfitTab: React.FC = () => {
                               {openRow === r.id ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
                               {r.name}
                             </span>
-                            <span className="block pl-5 text-[10.5px] font-normal text-slate-400">{r.shops} shops</span>
+                            <span className="block pl-5 text-xs font-normal text-slate-400">{r.shops} shops</span>
                           </td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{r.bills}</td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.netSales)}</td>
-                          <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.grossMargin)}<span className="block text-[10.5px] text-slate-400">{pctText(r.grossMarginPct)}</span></td>
+                          <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.grossMargin)}<span className="block text-xs text-slate-400">{pctText(r.grossMarginPct)}</span></td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.fuelVehicle)}</td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.otherRouteCosts)}</td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.damageWriteOff)}</td>
                           <td className="py-2.5 px-2 text-right tabular-nums">{formatMoney(r.commission)}</td>
                           <td className={`py-2.5 px-2 text-right tabular-nums font-bold ${r.netProfit < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                            {formatMoney(r.netProfit)}<span className="block text-[10.5px] font-normal text-slate-400">{pctText(r.netMarginPct)}</span>
+                            {formatMoney(r.netProfit)}<span className="block text-xs font-normal text-slate-400">{pctText(r.netMarginPct)}</span>
                           </td>
                           <td className="py-2.5 pl-2 pr-5 text-right tabular-nums">{r.costToServePerBill === null ? '—' : formatMoney(r.costToServePerBill)}</td>
                         </tr>
@@ -213,7 +213,7 @@ const RouteProfitTab: React.FC = () => {
                               {r.products.length === 0 ? <p className="text-slate-500">No products sold on this route in the period.</p> : (
                                 <table className="w-full text-[11.5px]">
                                   <thead>
-                                    <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                                    <tr className="text-left text-xs tracking-wide text-slate-400">
                                       <th className="py-1 pr-2 font-semibold">Product</th>
                                       <th className="py-1 px-2 font-semibold text-right">Sold</th>
                                       <th className="py-1 px-2 font-semibold text-right">Free issue</th>
@@ -314,7 +314,7 @@ const SchemeForm: React.FC<{
   };
 
   const input = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-400 bg-white';
-  const label = 'block text-[11px] font-semibold text-slate-600 mb-1';
+  const label = 'block text-xs font-semibold text-slate-600 mb-1';
 
   return (
     <div className="fixed inset-0 z-[1300] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -463,17 +463,17 @@ const IncentivesTab: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 flex items-center gap-2 flex-wrap">
                     {s.name}
-                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{s.active ? 'Active' : 'Paused'}</span>
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">{PERIOD_LABEL[s.period]} · {s.metric === 'UNITS' ? s.product?.name : METRIC_LABEL[s.metric]}</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-xs font-bold ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{s.active ? 'Active' : 'Paused'}</span>
+                    <span className="px-1.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-600">{PERIOD_LABEL[s.period]} · {s.metric === 'UNITS' ? s.product?.name : METRIC_LABEL[s.metric]}</span>
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">{describe(s)}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     {s.repName ? `${s.repName} only` : 'Every rep'}
                     {(s.startsAt || s.endsAt) && ` · ${s.startsAt ? fmtDate(s.startsAt) : '…'} – ${s.endsAt ? fmtDate(s.endsAt) : '…'}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button type="button" onClick={() => toggle(s)} className="px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100">{s.active ? 'Pause' : 'Resume'}</button>
+                  <button type="button" onClick={() => toggle(s)} className="px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">{s.active ? 'Pause' : 'Resume'}</button>
                   <button type="button" onClick={() => setEditing(s)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="Edit"><Pencil className="w-4 h-4" /></button>
                   <button type="button" onClick={() => remove(s)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Delete"><Trash2 className="w-4 h-4" /></button>
                 </div>
@@ -550,9 +550,9 @@ const CashTab: React.FC = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
               {BUCKETS.map(b => (
                 <div key={b.id} className="rounded-xl border border-slate-200 p-3">
-                  <p className="text-[11px] font-semibold text-slate-500">{b.label}</p>
+                  <p className="text-xs font-semibold text-slate-500">{b.label}</p>
                   <p className={`text-lg font-bold tabular-nums mt-0.5 ${data.pdc.buckets[b.id].count ? b.tone : 'text-slate-300'}`}>{formatMoney(data.pdc.buckets[b.id].amount)}</p>
-                  <p className="text-[11px] text-slate-400">{data.pdc.buckets[b.id].count} cheque{data.pdc.buckets[b.id].count === 1 ? '' : 's'}</p>
+                  <p className="text-xs text-slate-400">{data.pdc.buckets[b.id].count} cheque{data.pdc.buckets[b.id].count === 1 ? '' : 's'}</p>
                 </div>
               ))}
             </div>
@@ -560,7 +560,7 @@ const CashTab: React.FC = () => {
               <div className="overflow-x-auto -mx-5">
                 <table className="w-full text-xs min-w-[640px]">
                   <thead>
-                    <tr className="text-left text-[10.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                    <tr className="text-left text-xs tracking-wide text-slate-500 border-b border-slate-200">
                       <th className="py-2 pl-5 pr-2 font-semibold">Cheque date</th><th className="py-2 px-2 font-semibold">Shop</th>
                       <th className="py-2 px-2 font-semibold">Bank / number</th><th className="py-2 px-2 font-semibold">Received</th><th className="py-2 pl-2 pr-5 font-semibold text-right">Amount</th>
                     </tr>
@@ -570,7 +570,7 @@ const CashTab: React.FC = () => {
                       <tr key={c.id} className="border-b border-slate-100">
                         <td className="py-2 pl-5 pr-2">
                           {fmtDate(c.chequeDate)}
-                          <span className={`block text-[10.5px] ${c.bucket === 'OVERDUE' ? 'text-red-600 font-semibold' : c.bucket === 'THIS_WEEK' ? 'text-amber-700' : 'text-slate-400'}`}>
+                          <span className={`block text-xs ${c.bucket === 'OVERDUE' ? 'text-red-600 font-semibold' : c.bucket === 'THIS_WEEK' ? 'text-amber-700' : 'text-slate-400'}`}>
                             {c.daysToDate === null ? 'No date' : c.daysToDate < 0 ? `${-c.daysToDate}d ago, deposit now` : c.daysToDate === 0 ? 'Today' : `in ${c.daysToDate}d`}
                           </span>
                         </td>
@@ -582,7 +582,7 @@ const CashTab: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
-                {data.pdc.cheques.length > 40 && <p className="px-5 pt-2 text-[11px] text-slate-400">Showing the first 40. See Cheque Management for all.</p>}
+                {data.pdc.cheques.length > 40 && <p className="px-5 pt-2 text-xs text-slate-400">Showing the first 40. See Cheques for all.</p>}
               </div>
             )}
           </Panel>
@@ -595,15 +595,15 @@ const CashTab: React.FC = () => {
                     <li key={b.id} className="px-5 py-2.5 flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-slate-900 truncate">{b.shop}</p>
-                        <p className="text-[11px] text-slate-500">{b.bankName || 'Bank ?'} #{b.chequeNumber || '?'} · bounced {fmtDate(b.bouncedDate)}</p>
-                        {b.reason && <p className="text-[11px] text-slate-400 truncate">{b.reason}</p>}
+                        <p className="text-xs text-slate-500">{b.bankName || 'Bank ?'} #{b.chequeNumber || '?'} · bounced {fmtDate(b.bouncedDate)}</p>
+                        {b.reason && <p className="text-xs text-slate-400 truncate">{b.reason}</p>}
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-[13px] font-bold text-red-600 tabular-nums">{formatMoney(b.amount)}</p>
                         {b.shopFrozen ? (
-                          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-sky-700"><Snowflake className="w-3 h-3" />Credit frozen</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700"><Snowflake className="w-3 h-3" />Credit frozen</span>
                         ) : b.shopId && (
-                          <button type="button" disabled={busy === b.shopId} onClick={() => setFreeze(b.shopId!, true, b.shop)} className="text-[10.5px] font-semibold text-blue-700 hover:underline disabled:opacity-50">Freeze credit</button>
+                          <button type="button" disabled={busy === b.shopId} onClick={() => setFreeze(b.shopId!, true, b.shop)} className="text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50">Freeze credit</button>
                         )}
                       </div>
                     </li>
@@ -619,12 +619,12 @@ const CashTab: React.FC = () => {
                     <li key={f.id} className="px-5 py-2.5 flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-slate-900 truncate flex items-center gap-1.5"><Snowflake className="w-3.5 h-3.5 text-sky-600 shrink-0" />{f.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{f.reason || 'Frozen by the office'}</p>
-                        <p className="text-[11px] text-slate-400">{[f.route, f.phone, f.since && `since ${fmtDate(f.since)}`].filter(Boolean).join(' · ')}</p>
+                        <p className="text-xs text-slate-500 truncate">{f.reason || 'Frozen by the office'}</p>
+                        <p className="text-xs text-slate-400">{[f.route, f.phone, f.since && `since ${fmtDate(f.since)}`].filter(Boolean).join(' · ')}</p>
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-[12px] font-semibold tabular-nums text-slate-800">Owes {formatMoney(f.balance)}</p>
-                        <button type="button" disabled={busy === f.id} onClick={() => setFreeze(f.id, false, f.name)} className="mt-0.5 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50">Lift freeze</button>
+                        <button type="button" disabled={busy === f.id} onClick={() => setFreeze(f.id, false, f.name)} className="mt-0.5 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50">Lift freeze</button>
                       </div>
                     </li>
                   ))}
@@ -635,38 +635,38 @@ const CashTab: React.FC = () => {
 
           <Panel
             title="Cash reconciliation"
-            note="Cash handed over by drivers at day settlement, plus cash taken at the office, against cash deposits recorded in the Bank Controller (category Cash Deposit)."
+            note="Cash handed over by drivers at day settlement, plus cash taken at the office, against cash deposits recorded in Bank Accounts (category Cash Deposit)."
             right={<PresetSwitch presets={CASH_PRESETS} value={preset} onChange={setPreset} />}
           >
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
               <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-[11px] font-semibold text-slate-500">Drivers handed over</p>
+                <p className="text-xs font-semibold text-slate-500">Drivers handed over</p>
                 <p className="text-lg font-bold tabular-nums">{formatMoney(data.reconTotals.driverCash)}</p>
-                <p className={`text-[11px] ${data.reconTotals.driverShortage < -0.5 ? 'text-red-600 font-semibold' : 'text-slate-400'}`}>
+                <p className={`text-xs ${data.reconTotals.driverShortage < -0.5 ? 'text-red-600 font-semibold' : 'text-slate-400'}`}>
                   {data.reconTotals.driverShortage < -0.5 ? `${formatMoney(-data.reconTotals.driverShortage)} short of the bills` : data.reconTotals.driverShortage > 0.5 ? `${formatMoney(data.reconTotals.driverShortage)} over the bills` : 'Matches the bills'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-[11px] font-semibold text-slate-500">Office cash</p>
+                <p className="text-xs font-semibold text-slate-500">Office cash</p>
                 <p className="text-lg font-bold tabular-nums">{formatMoney(data.reconTotals.officeCash)}</p>
-                <p className="text-[11px] text-slate-400">Counter sales and payments at the office</p>
+                <p className="text-xs text-slate-400">Counter sales and payments at the office</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-[11px] font-semibold text-slate-500">Banked</p>
+                <p className="text-xs font-semibold text-slate-500">Banked</p>
                 <p className="text-lg font-bold tabular-nums">{formatMoney(data.reconTotals.banked)}</p>
-                <p className="text-[11px] text-slate-400">Cash deposits in the period</p>
+                <p className="text-xs text-slate-400">Cash deposits in the period</p>
               </div>
               <div className={`rounded-xl border p-3 ${data.reconTotals.notBanked > 0.5 ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
-                <p className="text-[11px] font-semibold text-slate-500">Cash not yet banked</p>
+                <p className="text-xs font-semibold text-slate-500">Cash not yet banked</p>
                 <p className={`text-lg font-bold tabular-nums ${data.reconTotals.notBanked > 0.5 ? 'text-amber-800' : data.reconTotals.notBanked < -0.5 ? 'text-red-600' : ''}`}>{formatMoney(data.reconTotals.notBanked)}</p>
-                <p className="text-[11px] text-slate-400">{data.reconTotals.notBanked < -0.5 ? 'More banked than collected: check entries' : `Includes ${formatMoney(data.reconTotals.opening)} from before ${fmtDate(data.from)}`}</p>
+                <p className="text-xs text-slate-400">{data.reconTotals.notBanked < -0.5 ? 'More banked than collected: check entries' : `Includes ${formatMoney(data.reconTotals.opening)} from before ${fmtDate(data.from)}`}</p>
               </div>
             </div>
 
             <div className="overflow-x-auto -mx-5">
               <table className="w-full text-xs min-w-[760px]">
                 <thead>
-                  <tr className="text-left text-[10.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                  <tr className="text-left text-xs tracking-wide text-slate-500 border-b border-slate-200">
                     <th className="py-2 pl-5 pr-2 font-semibold">Day</th>
                     <th className="py-2 px-2 font-semibold text-right">Bills say</th>
                     <th className="py-2 px-2 font-semibold text-right">Drivers handed over</th>
@@ -723,7 +723,7 @@ const CashTab: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-slate-400 mt-3">"Bills say" is the cash on the lorry's bills less route expenses paid from it. The running total starts with the cash not banked before the first day shown.</p>
+            <p className="text-xs text-slate-400 mt-3">"Bills say" is the cash on the lorry's bills less route expenses paid from it. The running total starts with the cash not banked before the first day shown.</p>
           </Panel>
         </>
       )}
@@ -746,8 +746,8 @@ export const ProfitControl: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <div className="border-b border-slate-200/80 pb-4">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">Profit &amp; Control</h1>
-        <p className="text-slate-500 text-xs sm:text-sm mt-1">Margin and cost to serve per route, rep incentives, and cheque and cash control.</p>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">Profit by Route &amp; Rep</h1>
+        <p className="text-slate-500 text-xs sm:text-sm mt-1">The real profit of each route, how reps are doing against their targets, and cheque and cash checks.</p>
         <div className="flex gap-1 mt-4 -mb-[17px] overflow-x-auto">
           {TABS.map(t => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)}
