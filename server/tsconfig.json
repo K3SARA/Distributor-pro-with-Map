@@ -6,8 +6,6 @@
     "lib": ["ES2022"],
     "skipLibCheck": true,
     "strict": false,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "noEmit": true
   },

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { esc, writeAndPrint } from '../utils/escapeHtml';
 import {
   ArrowLeftRight,
   Truck,
@@ -287,7 +288,7 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Stock Transfer Slip - ${transferNumber}</title>
+          <title>Stock Transfer Slip - ${esc(transferNumber)}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 18px; font-size: 12px; }
             h2 { margin: 0 0 4px 0; font-size: 16px; }
@@ -302,9 +303,9 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
           <h2>${BRAND.legalName} - Lorry Stock Transfer Slip</h2>
           <p>Slip Number: <strong>${transferNumber}</strong></p>
           <p>Date: ${new Date().toLocaleString('en-GB')}</p>
-          <p>Source Lorry: <strong>${fromLorry?.vehicleNumber}</strong> (${fromLorry?.driverName})</p>
-          <p>Destination Lorry: <strong>${toLorry?.vehicleNumber}</strong> (${toLorry?.driverName})</p>
-          ${notes ? `<p>Notes: ${notes}</p>` : ''}
+          <p>Source Lorry: <strong>${esc(fromLorry?.vehicleNumber)}</strong> (${esc(fromLorry?.driverName)})</p>
+          <p>Destination Lorry: <strong>${esc(toLorry?.vehicleNumber)}</strong> (${esc(toLorry?.driverName)})</p>
+          ${notes ? `<p>Notes: ${esc(notes)}</p>` : ''}
           <table>
             <thead>
               <tr><th>#</th><th>Direction</th><th>Item Name</th><th class="num">Paid Qty</th><th class="num">Free Qty</th></tr>
@@ -312,23 +313,21 @@ export const LorryStockExchangeModal: React.FC<LorryStockExchangeModalProps> = (
             <tbody>
               ${forwardItems.filter(i => i.productId && i.quantity > 0).map((i, idx) => {
                 const prod = products.find(p => p.id === i.productId);
-                return `<tr><td>${idx + 1}</td><td>${fromLorry?.vehicleNumber} ➔ ${toLorry?.vehicleNumber}</td><td>${prod?.name || 'Item'}</td><td class="num">${i.quantity}</td><td class="num">${i.freeQuantity || 0}</td></tr>`;
+                return `<tr><td>${idx + 1}</td><td>${esc(fromLorry?.vehicleNumber)} ➔ ${esc(toLorry?.vehicleNumber)}</td><td>${esc(prod?.name || 'Item')}</td><td class="num">${i.quantity}</td><td class="num">${i.freeQuantity || 0}</td></tr>`;
               }).join('')}
               ${activeTab === 'SWAP' ? reverseItems.filter(i => i.productId && i.quantity > 0).map((i, idx) => {
                 const prod = products.find(p => p.id === i.productId);
-                return `<tr><td>${idx + 1}</td><td>${toLorry?.vehicleNumber} ➔ ${fromLorry?.vehicleNumber}</td><td>${prod?.name || 'Item'}</td><td class="num">${i.quantity}</td><td class="num">${i.freeQuantity || 0}</td></tr>`;
+                return `<tr><td>${idx + 1}</td><td>${esc(toLorry?.vehicleNumber)} ➔ ${esc(fromLorry?.vehicleNumber)}</td><td>${esc(prod?.name || 'Item')}</td><td class="num">${i.quantity}</td><td class="num">${i.freeQuantity || 0}</td></tr>`;
               }).join('') : ''}
             </tbody>
           </table>
           <br/><br/>
-          <p style="margin-top:30px">Driver Signature (${fromLorry?.driverName}): ____________________</p>
-          <p style="margin-top:20px">Receiver Signature (${toLorry?.driverName}): ____________________</p>
-          <script>window.onload = function() { window.print(); }</script>
+          <p style="margin-top:30px">Driver Signature (${esc(fromLorry?.driverName)}): ____________________</p>
+          <p style="margin-top:20px">Receiver Signature (${esc(toLorry?.driverName)}): ____________________</p>
         </body>
       </html>
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+    writeAndPrint(printWindow, html);
   };
 
   const handleResetForNew = () => {

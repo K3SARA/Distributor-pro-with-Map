@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { esc, writeAndPrint } from '../utils/escapeHtml';
 import {
   Users,
   Search,
@@ -1033,7 +1034,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Lorry Stock - ${selectedLorry?.vehicleNumber || 'Lorry'}</title>
+          <title>Lorry Stock - ${esc(selectedLorry?.vehicleNumber || 'Lorry')}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; font-size: 12px; color: #0f172a; }
             h2 { margin: 0 0 4px 0; font-size: 16px; }
@@ -1047,7 +1048,7 @@ export const RepBilling: React.FC<RepBillingProps> = ({
         </head>
         <body>
           <h2>${BRAND.legalName} - Lorry Stock Available to Bill</h2>
-          <p>Vehicle: <strong>${selectedLorry?.vehicleNumber || 'Lorry'}</strong> | Driver: <strong>${selectedLorry?.driverName || 'Driver'}</strong></p>
+          <p>Vehicle: <strong>${esc(selectedLorry?.vehicleNumber || 'Lorry')}</strong> | Driver: <strong>${esc(selectedLorry?.driverName || 'Driver')}</strong></p>
           <p>Date: ${new Date().toLocaleString('en-GB')}</p>
           <table>
             <thead>
@@ -1069,10 +1070,10 @@ export const RepBilling: React.FC<RepBillingProps> = ({
       return `
                   <tr>
                     <td>${idx + 1}</td>
-                    <td><strong>${p.name}</strong><br/><span style="color:#64748b;font-size:10px">${p.sku}</span></td>
-                    <td>${p.category}</td>
+                    <td><strong>${esc(p.name)}</strong><br/><span style="color:#64748b;font-size:10px">${esc(p.sku)}</span></td>
+                    <td>${esc(p.category)}</td>
                     <td class="num">${formatMoney(p.unitPrice)}</td>
-                    <td class="num" style="font-weight:bold;color:#047857">${paid} ${p.unit}</td>
+                    <td class="num" style="font-weight:bold;color:#047857">${paid} ${esc(p.unit)}</td>
                     <td class="num">${free > 0 ? `${free} Free` : '-'}</td>
                     <td class="num">${formatMoney(paid * p.unitPrice)}</td>
                   </tr>
@@ -1086,14 +1087,10 @@ export const RepBilling: React.FC<RepBillingProps> = ({
               </tr>
             </tbody>
           </table>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
         </body>
       </html>
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+    writeAndPrint(printWindow, html);
   };
 
   const selectedCustomer = useMemo(() => {

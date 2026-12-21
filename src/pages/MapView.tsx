@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { esc } from '../utils/escapeHtml';
 import { usePolling } from '../utils/usePolling';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -312,7 +313,7 @@ export const MapView: React.FC<MapViewProps> = ({
             <!-- Vehicle Label Tag -->
             <div style="margin-top: 4px; padding: 2px 6px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); color: white; font-size: 10px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; gap: 4px;">
               <span style="width: 6px; height: 6px; border-radius: 9999px; background: ${statusColor};"></span>
-              <span>${lorry.vehicleNumber}</span>
+              <span>${esc(lorry.vehicleNumber)}</span>
             </div>
           </div>
         `,
@@ -396,7 +397,7 @@ export const MapView: React.FC<MapViewProps> = ({
             ${
               isSelected
                 ? `<div style="margin-top: 3px; padding: 2px 6px; border-radius: 6px; background: white; color: #0F172A; font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,0.2); border: 1px solid #E2E8F0;">
-                    ${customer.name} ${seqNumber ? `(#${seqNumber})` : ''}
+                    ${esc(customer.name)} ${seqNumber ? `(#${seqNumber})` : ''}
                   </div>`
                 : ''
             }

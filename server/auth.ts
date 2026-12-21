@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { prisma } from './prisma';
 import { readStoredValue, writeStoredValue } from './appSettings';
 import { runInScope, runUnscoped } from './tenancy';
+import { failureLimiter, clientIp } from './security';
 
 // ========================================================
 // PASSWORD HASHING (scrypt, built into Node — no native deps)
@@ -226,36 +227,25 @@ export function setupStateFor(role: string, passwordChangeRequired: boolean): Se
 // LOGIN RATE LIMITING (in-memory, per username + IP)
 // ========================================================
 
-const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
-const failures = new Map<string, { count: number; firstAt: number }>();
+// 10 wrong passwords for one username from one address, or 30 for any usernames from one
+// address (someone trying one common password on every login), locks for 15 minutes.
+const perUser = failureLimiter(10, FAILURE_WINDOW_MS);
+const perAddress = failureLimiter(30, FAILURE_WINDOW_MS);
 
-function failureKey(req: Request, username: string): string {
-  return `${username.toLowerCase()}|${req.ip}`;
-}
+const userKey = (req: Request, username: string) => `${username.toLowerCase()}|${clientIp(req)}`;
 
 export function isLoginLocked(req: Request, username: string): boolean {
-  const entry = failures.get(failureKey(req, username));
-  if (!entry) return false;
-  if (Date.now() - entry.firstAt > FAILURE_WINDOW_MS) {
-    failures.delete(failureKey(req, username));
-    return false;
-  }
-  return entry.count >= MAX_FAILURES;
+  return perUser.isLocked(userKey(req, username)) || perAddress.isLocked(clientIp(req));
 }
 
 export function recordLoginFailure(req: Request, username: string): void {
-  const key = failureKey(req, username);
-  const entry = failures.get(key);
-  if (!entry || Date.now() - entry.firstAt > FAILURE_WINDOW_MS) {
-    failures.set(key, { count: 1, firstAt: Date.now() });
-  } else {
-    entry.count++;
-  }
+  perUser.fail(userKey(req, username));
+  perAddress.fail(clientIp(req));
 }
 
 export function clearLoginFailures(req: Request, username: string): void {
-  failures.delete(failureKey(req, username));
+  perUser.clear(userKey(req, username));
 }
 
 // ========================================================
@@ -362,6 +352,12 @@ export function needsDistributor(role: string): boolean {
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const reqPath = req.path;
+  // Belt and braces with case-sensitive routing: an API address in any other case, or with a
+  // doubled slash, is never served (it would otherwise skip the checks below).
+  const loose = reqPath.toLowerCase().replace(/\/{2,}/g, '/');
+  if (loose.startsWith('/api/') && !reqPath.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   if (!reqPath.startsWith('/api/') || PUBLIC_API_PATHS.has(reqPath) || req.method === 'OPTIONS') {
     return next();
   }

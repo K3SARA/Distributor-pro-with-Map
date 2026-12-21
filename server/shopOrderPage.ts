@@ -198,7 +198,7 @@ function place(){
   .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
   .then(function(res){
     if (!res.ok) {
-      var msg = res.j.error || 'Could not place the order.';
+      var msg = esc(res.j.error || 'Could not place the order.');
       if (res.j.shortfalls) msg += ' ' + res.j.shortfalls.map(function(s){ return esc(s.name) + ': ' + s.available + ' available'; }).join(', ') + '.';
       $('err').innerHTML = msg; b.disabled = false; b.textContent = 'Try again';
       return;

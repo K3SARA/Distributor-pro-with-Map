@@ -22,6 +22,7 @@ import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
 import { registerShopOrderRoutes } from './shopOrders';
 import { registerDataWipeRoutes } from './dataWipe';
 import { registerBranchBackupRoutes, BRANCH_BACKUP_SCOPE } from './branchBackup';
+import { securityHeaders, hideInternalErrors, failureLimiter } from './security';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -47,12 +48,31 @@ const app = express();
 const PORT = process.env.PORT || 4812;
 const HOST = process.env.HOST || '0.0.0.0';
 
+// Match addresses exactly as written. Express ignores case by default, so /API/users reached
+// the /api/users route while the login check (which looks for "/api/") let it through.
+// Must be set before the first app.use, which creates the router.
+app.set('case sensitive routing', true);
+app.disable('x-powered-by');
+// On Railway the app sits behind one proxy, which puts the caller's address in X-Forwarded-For.
+// Trust exactly that hop so req.ip is the real caller (login lockout and rate limits use it).
+if (process.env.TRUST_PROXY || process.env.RAILWAY_ENVIRONMENT) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+}
+
+app.use(securityHeaders(path.join(__dirname, '../dist/index.html')));
+// The login token travels in the Authorization header, never in a cookie, so another site
+// cannot make a signed-in request on a user's behalf; any origin may call the API.
 app.use(cors({ origin: '*' }));
 // Gzip responses: the web app's 2 MB script goes out as about 0.5 MB, and big JSON lists
 // shrink too. Less outbound data on the host and faster loading on slow mobile data.
 app.use(compression());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+// Small request bodies everywhere except the few uploads that carry a whole file.
+const LARGE_BODY_PATHS = new Set(['/api/backup/import', '/api/branch-data/restore', '/api/products/bulk-import']);
+const largeJson = express.json({ limit: '50mb' });
+const smallJson = express.json({ limit: '2mb' });
+app.use((req, res, next) => (LARGE_BODY_PATHS.has(req.path) ? largeJson : smallJson)(req, res, next));
+app.use(express.urlencoded({ limit: '2mb', extended: true }));
+app.use(hideInternalErrors);
 
 // Never send password fields (hashes included) in any JSON response.
 app.set('json replacer', (key: string, value: unknown) => (key === 'password' ? undefined : value));
@@ -643,6 +663,8 @@ app.post('/api/users', async (req: Request, res: Response) => {
     if (!username || !password || !fullName) {
       return res.status(400).json({ error: 'Username, password and full name required' });
     }
+    const passwordProblem = validateNewPassword(String(password).trim(), String(username).trim());
+    if (passwordProblem) return res.status(400).json({ error: passwordProblem, field: 'password' });
 
     const existing = await prisma.user.findUnique({
       where: { username: String(username).trim() }
@@ -711,16 +733,29 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'You can only manage reps in your own branch.' });
     }
 
+    // Head-office (SUPPLIER) logins see every branch: they are never made or edited from a
+    // branch office, and nobody changes their own role.
+    if (target.role === 'SUPPLIER') {
+      return res.status(403).json({ error: 'Head office logins are managed by head office.' });
+    }
+    if (role && target.id === req.authUser?.id && role !== target.role) {
+      return res.status(400).json({ error: 'You cannot change your own role.' });
+    }
+
     const data: any = {};
-    if (password) data.password = hashPassword(String(password).trim());
+    if (password) {
+      const problem = validateNewPassword(String(password).trim(), target.username);
+      if (problem) return res.status(400).json({ error: problem, field: 'password' });
+      data.password = hashPassword(String(password).trim());
+    }
     if (fullName) data.fullName = String(fullName).trim();
     if (role && !isBranchAdmin) {
-      data.role = role === 'ADMIN' ? 'ADMIN' : (role === 'SUPPLIER' ? 'SUPPLIER' : (role === 'DISTRIBUTOR' ? 'DISTRIBUTOR' : 'REP'));
+      data.role = role === 'ADMIN' ? 'ADMIN' : (role === 'DISTRIBUTOR' ? 'DISTRIBUTOR' : 'REP');
     }
     if (phone !== undefined) data.phone = phone ? String(phone).trim() : null;
     if (lorryId !== undefined) data.lorryId = lorryId || null;
     // supplierId (head-office link) is not changed from the office console.
-    if (status) data.status = status;
+    if (status) data.status = status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
     if (monthlyTarget !== undefined) data.monthlyTarget = Number(monthlyTarget) || 0;
     if (dailyTarget !== undefined) data.dailyTarget = Number(dailyTarget) || 0;
     if (targetNewClients !== undefined) data.targetNewClients = Number(targetNewClients) || 0;
@@ -5828,17 +5863,26 @@ app.get('/api/customers/:id', async (req: Request, res: Response) => {
 });
 
 // Verify Admin Passcode / PIN for Credit Stop Override
+// 5 wrong PINs per login in 15 minutes locks the check: a 4-digit PIN cannot be guessed by trying them all.
+const pinFailures = failureLimiter(5, 15 * 60 * 1000);
+
 app.post('/api/customers/:id/verify-credit-override', async (req: Request, res: Response) => {
   try {
     const { passcode } = req.body;
+    const who = req.authUser!.id;
+    if (pinFailures.isLocked(who)) {
+      return res.status(429).json({ authorized: false, error: 'Too many wrong PINs. Wait 15 minutes and try again.' });
+    }
     const result = await verifyAdminCreditPasscode(passcode);
     if (!result.authorized) {
+      pinFailures.fail(who);
       return res.status(403).json({
         authorized: false,
         error: 'Invalid Admin PIN or Password. Credit override rejected.'
       });
     }
 
+    pinFailures.clear(who);
     res.json({
       authorized: true,
       authorizedBy: result.authorizedBy,

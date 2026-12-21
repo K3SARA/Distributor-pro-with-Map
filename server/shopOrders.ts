@@ -6,6 +6,7 @@ import { SUPPLIER_BRAND } from './appSettings';
 import { nextDocumentNumber, NUMBERS, dateStamp } from './numbering';
 import { lockAndCheckAvailability, normalizeLines, availabilityList, StockShortfallError } from './stock';
 import { shopOrderPage } from './shopOrderPage';
+import { clientIp } from './security';
 
 /*
  * Shop ordering link.
@@ -31,7 +32,8 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 // ---- Simple in-memory rate limit for the public routes (per IP).
 const hits = new Map<string, number[]>();
 function rateLimited(req: Request, limit: number, windowMs: number) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+  // req.ip, not the raw X-Forwarded-For header: anyone can send that header with any value.
+  const ip = clientIp(req);
   const key = `${ip}:${limit}`;
   const now = Date.now();
   const list = (hits.get(key) || []).filter(t => now - t < windowMs);
