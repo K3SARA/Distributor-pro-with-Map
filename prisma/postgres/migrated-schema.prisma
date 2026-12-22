@@ -1,3 +1,6 @@
+// GENERATED from prisma/schema.prisma by scripts/db.js. Do not edit: edit prisma/schema.prisma,
+// then run `npm run db:migration -- <name>`.
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -965,7 +968,6 @@ model StockDispatchItem {
   @@index([dispatchId])
   @@index([productId])
 }
-
 
 
 

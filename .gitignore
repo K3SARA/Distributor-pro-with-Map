@@ -26,3 +26,10 @@ android/keystore/
 android/keystore.properties
 *.jks
 *.keystore
+
+# Database backups made by scripts/backup (encrypted, but never commit them)
+backup-out/
+safety-backup/
+restore-in/
+*.dump
+*.dump.gpg

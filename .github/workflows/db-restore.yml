@@ -1,0 +1,91 @@
+# Restore a backup made by "Daily database backup". Started by hand only (Actions tab -> this
+# workflow -> Run workflow). See docs/BACKUP-AND-RESTORE.md before using it.
+name: Restore database backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: 'Run ID of the backup to restore (the number at the end of the backup run''s address)'
+        required: true
+      target:
+        description: 'Where to restore it'
+        type: choice
+        options:
+          - 'empty database (RESTORE_DATABASE_URL secret)'
+          - 'LIVE database (replaces all live data)'
+        default: 'empty database (RESTORE_DATABASE_URL secret)'
+      confirm:
+        description: 'Only for LIVE: type REPLACE LIVE DATA'
+        required: false
+
+permissions:
+  contents: read
+  actions: read   # to download the backup from the other run
+
+concurrency:
+  group: db-backup   # never at the same time as a backup
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      LIVE: ${{ startsWith(inputs.target, 'LIVE') }}
+    steps:
+      - name: Choose the target
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          LIVE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          SPARE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::The BACKUP_PASSPHRASE secret is missing."
+            exit 1
+          fi
+          if [ "$LIVE" = "true" ]; then
+            if [ "$CONFIRM" != "REPLACE LIVE DATA" ]; then
+              echo "::error::To restore over the live database, type REPLACE LIVE DATA in the confirm box."
+              exit 1
+            fi
+            echo "TARGET_URL=$LIVE_URL" >> "$GITHUB_ENV"
+            echo "REPLACE=yes" >> "$GITHUB_ENV"
+          else
+            if [ -z "$SPARE_URL" ]; then
+              echo "::error::Add a RESTORE_DATABASE_URL secret pointing at an empty database first."
+              exit 1
+            fi
+            echo "TARGET_URL=$SPARE_URL" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Download the backup
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+          path: restore-in
+          merge-multiple: true
+
+      - name: Safety backup of the live data before replacing it
+        if: env.LIVE == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          OUT_DIR: safety-backup
+        run: bash scripts/backup/backup.sh
+
+      - name: Keep the safety backup
+        if: env.LIVE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: before-restore-${{ github.run_id }}
+          path: safety-backup/
+          retention-days: 90
+          compression-level: 0
+
+      - name: Restore
+        run: |
+          BACKUP_FILE="$(ls restore-in/*.dump.gpg | head -n 1)" bash scripts/backup/restore.sh

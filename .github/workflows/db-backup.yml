@@ -1,0 +1,59 @@
+# Nightly backup of the live database, kept outside Railway.
+# Each run dumps the database, restores the dump into a throwaway database to prove it works,
+# encrypts it, and stores it here as a downloadable artifact. Setup and restore steps are in
+# docs/BACKUP-AND-RESTORE.md.
+name: Daily database backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *'   # 20:30 UTC = 02:00 Sri Lanka time
+  workflow_dispatch:         # "Run workflow" button: take a backup now (e.g. before a risky deploy)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check backup settings
+        id: cfg
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Backups are not set up in this repository. Add the BACKUP_DATABASE_URL and BACKUP_PASSPHRASE secrets (see docs/BACKUP-AND-RESTORE.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          # The first backup of each month is kept for 90 days, the others for 35.
+          if [ "$(TZ=Asia/Colombo date +%d)" = "01" ]; then echo "days=90" >> "$GITHUB_OUTPUT"; else echo "days=35" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+
+      - name: Back up, check by restoring, encrypt
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          bash scripts/backup/backup.sh
+          cat backup-out/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Store the encrypted backup
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: |
+            backup-out/*.dump.gpg
+            backup-out/*.sha256
+            backup-out/report.md
+          retention-days: ${{ steps.cfg.outputs.days }}
+          compression-level: 0   # already compressed and encrypted
+          if-no-files-found: error
