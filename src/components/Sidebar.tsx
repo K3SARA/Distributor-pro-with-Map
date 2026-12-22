@@ -23,6 +23,7 @@ import {
   Clock,
   ShoppingCart,
   History,
+  CalendarCheck,
   X
 } from 'lucide-react';
 import { User } from '../types';
@@ -93,6 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         // Who changed what: branch admins only.
         ...(currentUser?.role === 'ADMIN'
           ? [
+              { id: 'close-month', label: 'Close a month', icon: CalendarCheck },
               { id: 'activity', label: 'Activity history', icon: History },
               { id: 'logins-security', label: 'Logins & security', icon: ShieldCheck }
             ]

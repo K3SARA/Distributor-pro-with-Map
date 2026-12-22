@@ -1379,3 +1379,39 @@ export const AuditService = {
       window.URL.revokeObjectURL(url);
     })
 };
+
+// ---------- Closing a month (server/monthClose.ts)
+
+export interface BooksScope {
+  id: string; // a branch id, or "HQ" for head office's own books
+  name: string;
+  closedThrough: string | null; // "2026-11"
+}
+
+export interface BooksStatus {
+  canReopen: boolean;
+  latestClosable: string;
+  currentMonth: string;
+  scopes: BooksScope[];
+}
+
+export interface MonthSummary {
+  scope: { id: string; name: string };
+  month: string;
+  label: string;
+  bills: { count: number; total: number };
+  payments: { count: number; total: number };
+  expenses: { count: number; total: number };
+  warnings: string[];
+  blocking: boolean;
+}
+
+export const BooksService = {
+  getStatus: () => api.get<BooksStatus>('/books/status').then(r => r.data),
+  getSummary: (scope: string, month: string) =>
+    api.get<MonthSummary>('/books/summary', { params: { scope, month } }).then(r => r.data),
+  close: (scope: string, month: string) =>
+    api.post<{ scope: string; closedThrough: string }>('/books/close', { scope, month }).then(r => r.data),
+  reopen: (scope: string, month: string, reason: string) =>
+    api.post<{ scope: string; closedThrough: string }>('/books/reopen', { scope, month, reason }).then(r => r.data)
+};

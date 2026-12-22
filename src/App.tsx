@@ -52,6 +52,7 @@ const BankController = lazy(() => import('./pages/BankController').then(m => ({ 
 const PreOrders = lazy(() => import('./pages/PreOrders').then(m => ({ default: m.PreOrders })));
 const ProfitControl = lazy(() => import('./pages/ProfitControl').then(m => ({ default: m.ProfitControl })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(m => ({ default: m.ActivityLog })));
+const MonthClosePanel = lazy(() => import('./components/MonthClosePanel').then(m => ({ default: m.MonthClosePanel })));
 const LoginsSecurityPanel = lazy(() => import('./components/LoginsSecurityPanel').then(m => ({ default: m.LoginsSecurityPanel })));
 
 const PageLoading = () => (
@@ -282,6 +283,8 @@ export const AppContent: React.FC = () => {
           {currentTab === 'settings' && <Settings />}
 
           {currentTab === 'activity' && currentUser.role === 'ADMIN' && <ActivityLog />}
+
+          {currentTab === 'close-month' && currentUser.role === 'ADMIN' && <MonthClosePanel />}
 
           {currentTab === 'logins-security' && currentUser.role === 'ADMIN' && <LoginsSecurityPanel canEditPolicy={false} />}
 

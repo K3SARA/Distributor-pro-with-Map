@@ -412,6 +412,8 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
   { prefix: '/api/users', roles: ['ADMIN', 'DISTRIBUTOR'] },
   // Activity history: branch admins (their branch) and head office (every branch).
   { prefix: '/api/audit', roles: ['ADMIN', 'SUPPLIER'] },
+  // Closing a month: branch admins (their branch) and head office (reopening is head office only).
+  { prefix: '/api/books', roles: ['ADMIN', 'SUPPLIER'] },
   // Your own sign-in security (reps' phones have no authenticator step).
   { prefix: '/api/account', roles: ['SUPPLIER', 'ADMIN', 'DISTRIBUTOR'] },
   // Other people's logins: branch admins for their branch, head office for everyone.

@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { CHILD_SCOPED, DIRECT_SCOPED, WHERE_OPERATIONS, currentDistributorId, runInTransaction } from './tenancy';
 import { audited, setAuditClient } from './audit';
+import { checkPeriodLock, setPeriodLockClient } from './periodLock';
 
 /** The plain client: no distributor limits. Only for startup jobs and the auth lookup. */
 export const basePrisma = new PrismaClient({
@@ -55,12 +56,19 @@ const extended = basePrisma.$extends({
       async $allOperations({ model, operation, args, query }) {
         // Every change is recorded in the audit trail (./audit.ts), after the distributor
         // limits below have been applied to the arguments.
+        // Records dated in a closed month cannot change (./periodLock.ts).
         const distributorId = currentDistributorId();
-        if (!distributorId || !model) return audited(model, operation, args, query);
+        if (!distributorId || !model) {
+          await checkPeriodLock(model, operation, args);
+          return audited(model, operation, args, query);
+        }
 
         const direct = DIRECT_SCOPED.has(model);
         const child = CHILD_SCOPED[model];
-        if (!direct && !child) return audited(model, operation, args, query);
+        if (!direct && !child) {
+          await checkPeriodLock(model, operation, args);
+          return audited(model, operation, args, query);
+        }
 
         const filter = direct ? { distributorId } : child(distributorId);
         const a: any = { ...(args as any) };
@@ -85,6 +93,7 @@ const extended = basePrisma.$extends({
             }
           }
         }
+        await checkPeriodLock(model, operation, a);
         return audited(model, operation, a, query);
       }
     }
@@ -111,4 +120,5 @@ export const prisma = new Proxy(extended, {
   }
 }) as unknown as PrismaClient;
 setAuditClient(prisma);
+setPeriodLockClient(basePrisma);
 export type { PrismaClient };

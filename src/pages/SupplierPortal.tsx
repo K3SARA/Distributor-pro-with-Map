@@ -35,7 +35,8 @@ import {
   Factory,
   Cloud,
   History,
-  ShieldCheck
+  ShieldCheck,
+  CalendarCheck
 } from 'lucide-react';
 import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService, SalesMethodService } from '../services/api';
 import { User, Supplier, Distributor, DistributorMetrics, DistributorPO, SalesMethod } from '../types';
@@ -56,6 +57,7 @@ const MapView = lazy(() => import('./MapView').then(m => ({ default: m.MapView }
 const ChatAssistant = lazy(() => import('../components/ChatAssistant').then(m => ({ default: m.ChatAssistant })));
 const NetworkAnalytics = lazy(() => import('../components/NetworkAnalytics').then(m => ({ default: m.NetworkAnalytics })));
 const ActivityLog = lazy(() => import('./ActivityLog').then(m => ({ default: m.ActivityLog })));
+const MonthClosePanel = lazy(() => import('../components/MonthClosePanel').then(m => ({ default: m.MonthClosePanel })));
 const LoginsSecurityPanel = lazy(() => import('../components/LoginsSecurityPanel').then(m => ({ default: m.LoginsSecurityPanel })));
 const AccountSecurityModal = lazy(() => import('../components/AccountSecurityModal').then(m => ({ default: m.AccountSecurityModal })));
 
@@ -68,7 +70,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<SupplierPortalDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP' | 'ACTIVITY' | 'SECURITY'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP' | 'ACTIVITY' | 'SECURITY' | 'MONTHS'>('OVERVIEW');
   const [showAccountSecurity, setShowAccountSecurity] = useState(false);
   const [performanceSubView, setPerformanceSubView] = useState<'LEADERBOARD' | 'FLEET_ANALYTICS'>('LEADERBOARD');
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
@@ -523,6 +525,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
               { id: 'SUPPLIERS', label: 'Suppliers & Goods In', Icon: Truck },
               { id: 'BACKUP', label: 'Backup', Icon: Cloud },
+              { id: 'MONTHS', label: 'Close months', Icon: CalendarCheck },
               { id: 'ACTIVITY', label: 'Activity', Icon: History },
               { id: 'SECURITY', label: 'Logins & security', Icon: ShieldCheck }
             ]
@@ -1507,6 +1510,11 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         {activeTab === 'ACTIVITY' && (
           <Suspense fallback={<div className="text-sm text-slate-500">Loading…</div>}>
             <ActivityLog branches={distributors.map(d => ({ id: d.id, name: d.name }))} />
+          </Suspense>
+        )}
+        {activeTab === 'MONTHS' && (
+          <Suspense fallback={<div className="text-sm text-slate-500">Loading…</div>}>
+            <MonthClosePanel />
           </Suspense>
         )}
         {activeTab === 'SECURITY' && (

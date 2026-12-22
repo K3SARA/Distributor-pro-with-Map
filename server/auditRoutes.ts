@@ -26,7 +26,8 @@ export const AUDIT_AREAS: Record<string, { label: string; entities?: string[]; a
     ]
   },
   overrides: { label: 'Credit overrides', actions: ['CREDIT_OVERRIDE_APPROVED', 'CREDIT_OVERRIDE_REJECTED'] },
-  data: { label: 'Backups & wipes', actions: ['BACKUP_DOWNLOADED', 'BACKUP_RESTORE_STARTED', 'BRANCH_RESTORED', 'DATA_WIPED'] }
+  data: { label: 'Backups & wipes', actions: ['BACKUP_DOWNLOADED', 'BACKUP_RESTORE_STARTED', 'BRANCH_RESTORED', 'DATA_WIPED'] },
+  months: { label: 'Closed months', actions: ['MONTH_CLOSED', 'MONTH_REOPENED'] }
 };
 
 const PAGE_SIZE = 50;

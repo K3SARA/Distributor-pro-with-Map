@@ -879,6 +879,7 @@ model Distributor {
   address       String?
   city          String   @default("Colombo")
   salesMethod   String?  // ON_DELIVERY | PRE_ORDER; null = system default (settings.defaultSalesMethod)
+  booksClosedThrough String? // "2026-11": bills, payments and expenses up to the end of that month are closed (server/periodLock.ts)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

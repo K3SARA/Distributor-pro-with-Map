@@ -40,6 +40,8 @@ const EVENT: Record<string, string> = {
   SIGNED_OUT_EVERYWHERE: 'signed out everywhere:',
   SECURITY_POLICY_CHANGED: 'changed the sign-in rules:',
   SECURITY_RESET_BY_SCRIPT: 'reset a login from the server:',
+  MONTH_CLOSED: 'closed the books:',
+  MONTH_REOPENED: 'reopened a closed month:',
   CREDIT_OVERRIDE_APPROVED: 'approved credit over the limit for',
   CREDIT_OVERRIDE_REJECTED: 'entered a wrong credit PIN for',
   BACKUP_DOWNLOADED: 'downloaded a backup',

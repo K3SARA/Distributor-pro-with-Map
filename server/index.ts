@@ -49,6 +49,8 @@ import {
   loadSecurityPolicy
 } from './auth';
 import { registerAccountSecurityRoutes } from './accountSecurity';
+import { registerMonthCloseRoutes } from './monthClose';
+import { withoutPeriodLock } from './periodLock';
 
 const app = express();
 const PORT = process.env.PORT || 4812;
@@ -95,6 +97,12 @@ app.use((req, _res, next) => {
 // Every /api route except /api/health and /api/auth/login requires a valid login token.
 app.use(requireAuth);
 
+// A full restore and a data wipe replace whole months on purpose: closed months do not stop them
+// (both are head-office or PIN-protected, and recorded in the activity history).
+app.use(['/api/backup/import', '/api/branch-data/restore', '/api/branch-data/wipe', '/api/database/wipe'], (_req, _res, next) =>
+  withoutPeriodLock(() => next())
+);
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -112,6 +120,8 @@ registerDataWipeRoutes(app);
 registerBranchBackupRoutes(app);
 // Activity history (who changed what): see server/audit.ts and server/auditRoutes.ts.
 registerAuditRoutes(app);
+// Closing a month (see server/periodLock.ts and server/monthClose.ts).
+registerMonthCloseRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
