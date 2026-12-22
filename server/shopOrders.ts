@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { prisma } from './prisma';
-import { runInScope } from './tenancy';
+import { runInScope, runAsActor } from './tenancy';
 import { SUPPLIER_BRAND } from './appSettings';
 import { nextDocumentNumber, NUMBERS, dateStamp } from './numbering';
 import { lockAndCheckAvailability, normalizeLines, availabilityList, StockShortfallError } from './stock';
@@ -56,8 +56,19 @@ async function shopFor(token: string) {
 type Shop = NonNullable<Awaited<ReturnType<typeof shopFor>>>;
 
 /** Runs fn limited to the shop's distributor, like a signed-in user of that distributor. */
-const inShopScope = <T>(shop: Shop, fn: () => Promise<T>) =>
-  runInScope({ distributorId: shop.distributorId!, userId: `shop:${shop.id}`, role: 'SHOP' }, fn);
+const inShopScope = <T>(shop: Shop, fn: () => Promise<T>, req?: Request) =>
+  runAsActor(
+    {
+      userId: null,
+      username: `Shop link: ${shop.name}`,
+      role: 'SHOP',
+      distributorId: shop.distributorId,
+      requestId: randomUUID(),
+      route: req ? `${req.method} /o/<link>${req.path.replace(/^\/o\/[^/]+/, '')}` : undefined,
+      ip: req ? clientIp(req) : undefined
+    },
+    () => runInScope({ distributorId: shop.distributorId!, userId: `shop:${shop.id}`, role: 'SHOP' }, fn)
+  );
 
 /** Volume price: the highest price break the quantity reaches, else the base price. */
 function priceFor(p: { unitPrice: number; priceTiers: { minQty: number; unitPrice: number }[] }, qty: number) {
@@ -289,7 +300,7 @@ export function registerShopOrderRoutes(app: Express) {
       if (rateLimited(req, 20, 10 * 60_000)) return res.status(429).json({ error: 'Too many orders from this phone. Try again later.' });
       const shop = await shopFor(req.params.token);
       if (!shop) return res.status(404).json({ error: 'This order link is not valid any more. Ask the office for a new one.' });
-      res.status(201).json(await inShopScope(shop, () => placeOrder(shop, req.body)));
+      res.status(201).json(await inShopScope(shop, () => placeOrder(shop, req.body), req));
     } catch (err) { publicError(res, err); }
   });
 }

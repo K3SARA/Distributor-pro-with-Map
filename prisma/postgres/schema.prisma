@@ -1012,3 +1012,29 @@ model IncentiveScheme {
 
   @@index([distributorId])
 }
+
+/// Who changed what, and when. Written by server/audit.ts for every change to business records,
+/// plus events such as sign-ins and credit-override PIN use. The app never edits or deletes it.
+/// No foreign keys on purpose: entries outlive the users, branches and records they describe.
+model AuditLog {
+  id            String   @id @default(uuid())
+  createdAt     DateTime @default(now())
+  distributorId String?
+  userId        String?
+  userName      String? // username at the time; "System" for startup jobs
+  role          String?
+  action        String // CREATE, UPDATE, DELETE, CREATE_MANY, UPDATE_MANY, DELETE_MANY, or an event (LOGIN, ...)
+  entity        String // model name (Order, Customer, ...) or EVENT
+  entityId      String?
+  label         String? // readable name of the record at the time (bill number, shop name)
+  changes       String? // JSON: { field: [before, after] } for updates, the record for creates and deletes
+  requestId     String? // groups the changes made by one action
+  route         String? // e.g. "POST /api/orders"
+  ip            String?
+
+  @@index([distributorId, createdAt])
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@index([requestId])
+  @@index([createdAt])
+}

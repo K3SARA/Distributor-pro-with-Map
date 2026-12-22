@@ -49,6 +49,7 @@ const DistributorPortal = lazy(() => import('./pages/DistributorPortal').then(m 
 const BankController = lazy(() => import('./pages/BankController').then(m => ({ default: m.BankController })));
 const PreOrders = lazy(() => import('./pages/PreOrders').then(m => ({ default: m.PreOrders })));
 const ProfitControl = lazy(() => import('./pages/ProfitControl').then(m => ({ default: m.ProfitControl })));
+const ActivityLog = lazy(() => import('./pages/ActivityLog').then(m => ({ default: m.ActivityLog })));
 
 const PageLoading = () => (
   <div className="flex-1 flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
@@ -266,6 +267,8 @@ export const AppContent: React.FC = () => {
           {currentTab === 'distributor-performance' && <DistributorPerformance />}
 
           {currentTab === 'settings' && <Settings />}
+
+          {currentTab === 'activity' && currentUser.role === 'ADMIN' && <ActivityLog />}
 
           {currentTab === 'bank-controller' && <BankController />}
           </Suspense>

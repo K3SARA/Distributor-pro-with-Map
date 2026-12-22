@@ -22,7 +22,9 @@ import { registerProfitControlRoutes, earnedIncentives } from './profitControl';
 import { registerShopOrderRoutes } from './shopOrders';
 import { registerDataWipeRoutes } from './dataWipe';
 import { registerBranchBackupRoutes, BRANCH_BACKUP_SCOPE } from './branchBackup';
-import { securityHeaders, hideInternalErrors, failureLimiter } from './security';
+import { securityHeaders, hideInternalErrors, failureLimiter, clientIp } from './security';
+import { auditEvent } from './audit';
+import { registerAuditRoutes } from './auditRoutes';
 import { AUTO_ATTENDANCE_MESSAGE, autoTrackedEmployeeIds, clockTime, dutyAndOvertime, missedCheckInDays, startOfDay } from './repAttendance';
 import {
   requireAuth,
@@ -102,6 +104,8 @@ registerProfitControlRoutes(app);
 registerShopOrderRoutes(app);
 registerDataWipeRoutes(app);
 registerBranchBackupRoutes(app);
+// Activity history (who changed what): see server/audit.ts and server/auditRoutes.ts.
+registerAuditRoutes(app);
 
 // System settings live in the database (see appSettings.ts) and are loaded at startup.
 
@@ -452,6 +456,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const cleanPassword = String(password).trim();
 
     if (isLoginLocked(req, cleanUsername)) {
+      void auditEvent('LOGIN_LOCKED', { label: cleanUsername.slice(0, 60) }, { userId: null, username: cleanUsername.slice(0, 60), role: '', distributorId: null, requestId: crypto.randomUUID(), route: 'POST /api/auth/login', ip: clientIp(req) });
       return res.status(429).json({ error: 'Too many failed attempts. Please wait 15 minutes and try again.' });
     }
 
@@ -473,6 +478,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
     if (!user || !verifyPassword(cleanPassword, user.password)) {
       recordLoginFailure(req, cleanUsername);
+      void auditEvent('LOGIN_FAILED', { label: cleanUsername.slice(0, 60), entity: 'User', entityId: user?.id ?? null }, { userId: user?.id ?? null, username: cleanUsername.slice(0, 60), role: user?.role ?? '', distributorId: user?.distributorId ?? null, requestId: crypto.randomUUID(), route: 'POST /api/auth/login', ip: clientIp(req) });
       return res.status(401).json({ error: 'Invalid username or password' });
     }
     clearLoginFailures(req, cleanUsername);
@@ -492,6 +498,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
     // A shipped default password (or one equal to the username) must be replaced before anything else.
     const passwordChangeRequired = isDefaultPassword(cleanPassword, user.username);
+    void auditEvent('LOGIN', { entity: 'User', entityId: user.id, label: user.username }, { userId: user.id, username: user.username, role: user.role, distributorId: user.distributorId ?? null, requestId: crypto.randomUUID(), route: 'POST /api/auth/login', ip: clientIp(req) });
     return res.json(sessionResponse(user, passwordChangeRequired));
   } catch (err: any) {
     console.error('[API Auth] Login error:', err);
@@ -1710,6 +1717,7 @@ app.get('/api/rep/salary-slip/current', async (req: Request, res: Response) => {
 // 1. Export complete system snapshot as JSON
 app.get('/api/backup/export', async (_req: Request, res: Response) => {
   try {
+    void auditEvent('BACKUP_DOWNLOADED', { label: 'Full backup (all branches)' });
     const settings = getSettings();
     const [
       users,
@@ -1812,6 +1820,7 @@ app.get('/api/backup/export', async (_req: Request, res: Response) => {
 app.post('/api/backup/import', async (req: Request, res: Response) => {
   try {
     const backup = req.body;
+    void auditEvent('BACKUP_RESTORE_STARTED', { label: 'Full backup', changes: { exportedAt: backup?.exportedAt ?? null, scope: backup?.scope ?? 'FULL' } });
     if (backup?.scope === BRANCH_BACKUP_SCOPE) {
       // A branch's own download: a record of one branch, not a whole-system backup.
       return res.status(400).json({ error: 'This is a branch backup (one branch\'s records). It cannot be restored as a full system backup.' });
@@ -5874,6 +5883,11 @@ app.post('/api/customers/:id/verify-credit-override', async (req: Request, res: 
       return res.status(429).json({ authorized: false, error: 'Too many wrong PINs. Wait 15 minutes and try again.' });
     }
     const result = await verifyAdminCreditPasscode(passcode);
+    const shop = await prisma.customer.findUnique({ where: { id: req.params.id }, select: { id: true, name: true } }).catch(() => null);
+    void auditEvent(result.authorized ? 'CREDIT_OVERRIDE_APPROVED' : 'CREDIT_OVERRIDE_REJECTED', {
+      entity: 'Customer', entityId: shop?.id ?? req.params.id, label: shop?.name ?? null,
+      changes: result.authorized ? { approvedWith: result.authorizedBy === 'MASTER_PIN' ? 'Credit PIN' : `Password of ${result.name}` } : null
+    });
     if (!result.authorized) {
       pinFailures.fail(who);
       return res.status(403).json({
@@ -11224,8 +11238,8 @@ app.post('/api/bank/transactions', async (req: Request, res: Response) => {
     const isCredit = ['DEPOSIT', 'TRANSFER_IN'].includes(type);
     const newBalance = account.balance + (isCredit ? amt : -amt);
 
-    const [txn] = await prisma.$transaction([
-      prisma.bankTransaction.create({
+    const txn = await prisma.$transaction(async (tx) => {
+      const created = await tx.bankTransaction.create({
         data: {
           accountId, type, amount: amt, balanceAfter: newBalance,
           category: category || 'OTHER', description,
@@ -11236,17 +11250,18 @@ app.post('/api/bank/transactions', async (req: Request, res: Response) => {
           relatedSupplierId: relatedSupplierId || null,
           relatedEmployeeId: relatedEmployeeId || null,
         }
-      }),
-      prisma.bankAccount.update({ where: { id: accountId }, data: { balance: newBalance } })
-    ]);
+      });
+      await tx.bankAccount.update({ where: { id: accountId }, data: { balance: newBalance } });
+      return created;
+    });
 
     // If transfer, create mirror entry in destination account
     if (type === 'TRANSFER_OUT' && transferToAccountId) {
       const toAccount = await prisma.bankAccount.findUnique({ where: { id: transferToAccountId } });
       if (toAccount) {
         const toNewBalance = toAccount.balance + amt;
-        await prisma.$transaction([
-          prisma.bankTransaction.create({
+        await prisma.$transaction(async (tx) => {
+          await tx.bankTransaction.create({
             data: {
               accountId: transferToAccountId, type: 'TRANSFER_IN', amount: amt, balanceAfter: toNewBalance,
               category: 'TRANSFER', description: `Transfer from ${account.name}`,
@@ -11254,9 +11269,9 @@ app.post('/api/bank/transactions', async (req: Request, res: Response) => {
               transactedAt: transactedAt ? new Date(transactedAt) : new Date(),
               transferToAccountId: accountId,
             }
-          }),
-          prisma.bankAccount.update({ where: { id: transferToAccountId }, data: { balance: toNewBalance } })
-        ]);
+          });
+          await tx.bankAccount.update({ where: { id: transferToAccountId }, data: { balance: toNewBalance } });
+        });
       }
     }
 
@@ -11273,13 +11288,13 @@ app.delete('/api/bank/transactions/:id', async (req: Request, res: Response) => 
 
     // Reverse the balance effect
     const isCredit = ['DEPOSIT', 'TRANSFER_IN'].includes(txn.type);
-    await prisma.$transaction([
-      prisma.bankTransaction.delete({ where: { id: req.params.id } }),
-      prisma.bankAccount.update({
+    await prisma.$transaction(async (tx) => {
+      await tx.bankTransaction.delete({ where: { id: req.params.id } });
+      await tx.bankAccount.update({
         where: { id: txn.accountId },
         data: { balance: { increment: isCredit ? -txn.amount : txn.amount } }
-      })
-    ]);
+      });
+    });
     res.json({ success: true });
   } catch (error: any) {
     res.status(400).json({ error: error.message });

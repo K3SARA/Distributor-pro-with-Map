@@ -33,7 +33,8 @@ import {
   KeyRound,
   Boxes,
   Factory,
-  Cloud
+  Cloud,
+  History
 } from 'lucide-react';
 import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService, SalesMethodService } from '../services/api';
 import { User, Supplier, Distributor, DistributorMetrics, DistributorPO, SalesMethod } from '../types';
@@ -53,6 +54,7 @@ const MapView = lazy(() => import('./MapView').then(m => ({ default: m.MapView }
 // Charts (recharts) load only when the Overview tab is shown.
 const ChatAssistant = lazy(() => import('../components/ChatAssistant').then(m => ({ default: m.ChatAssistant })));
 const NetworkAnalytics = lazy(() => import('../components/NetworkAnalytics').then(m => ({ default: m.NetworkAnalytics })));
+const ActivityLog = lazy(() => import('./ActivityLog').then(m => ({ default: m.ActivityLog })));
 
 interface SupplierPortalProps {
   user: User;
@@ -63,7 +65,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<SupplierPortalDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP' | 'ACTIVITY'>('OVERVIEW');
   const [performanceSubView, setPerformanceSubView] = useState<'LEADERBOARD' | 'FLEET_ANALYTICS'>('LEADERBOARD');
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(user.supplierId || '');
@@ -508,7 +510,8 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               { id: 'WAREHOUSE', label: 'Warehouse', Icon: Boxes },
               { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
               { id: 'SUPPLIERS', label: 'Suppliers & Goods In', Icon: Truck },
-              { id: 'BACKUP', label: 'Backup', Icon: Cloud }
+              { id: 'BACKUP', label: 'Backup', Icon: Cloud },
+              { id: 'ACTIVITY', label: 'Activity', Icon: History }
             ]
           }
         ];
@@ -1488,6 +1491,11 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         {activeTab === 'MANUFACTURING' && <Manufacturing />}
         {activeTab === 'SUPPLIERS' && <Suppliers />}
         {activeTab === 'BACKUP' && <BackupPanel onChanged={() => loadData()} />}
+        {activeTab === 'ACTIVITY' && (
+          <Suspense fallback={<div className="text-sm text-slate-500">Loading…</div>}>
+            <ActivityLog branches={distributors.map(d => ({ id: d.id, name: d.name }))} />
+          </Suspense>
+        )}
       </main>
 
       {/* 4. DISPATCH STOCK MODAL */}

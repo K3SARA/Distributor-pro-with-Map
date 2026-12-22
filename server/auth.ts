@@ -4,7 +4,7 @@ import * as path from 'path';
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from './prisma';
 import { readStoredValue, writeStoredValue } from './appSettings';
-import { runInScope, runUnscoped } from './tenancy';
+import { runInScope, runUnscoped, runAsActor, type Actor } from './tenancy';
 import { failureLimiter, clientIp } from './security';
 
 // ========================================================
@@ -297,6 +297,8 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
   { prefix: '/api/products', methods: ['POST', 'PUT', 'DELETE'], except: /\/stock-adjust$/, roles: ['SUPPLIER'] },
   { prefix: '/api/settings', methods: ['PUT', 'POST', 'PATCH', 'DELETE'], roles: ['ADMIN'] },
   { prefix: '/api/users', roles: ['ADMIN', 'DISTRIBUTOR'] },
+  // Activity history: branch admins (their branch) and head office (every branch).
+  { prefix: '/api/audit', roles: ['ADMIN', 'SUPPLIER'] },
   { prefix: '/api/distributors', roles: ['SUPPLIER'] },
   { prefix: '/api/supplier-portal', roles: ['SUPPLIER'] },
   { prefix: '/api/supplier/', roles: ['SUPPLIER'] }
@@ -424,12 +426,25 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
 
+    // Everything this request changes is recorded in the audit trail as done by this user.
+    const actor: Actor = {
+      userId: authUser.id,
+      username: authUser.username,
+      role: authUser.role,
+      distributorId: authUser.distributorId,
+      requestId: crypto.randomUUID(),
+      route: `${req.method} ${reqPath}`,
+      ip: clientIp(req)
+    };
+
     // Head office sees every distributor; everyone else is limited to their own.
-    if (authUser.role === 'SUPPLIER') return runUnscoped(() => next());
+    if (authUser.role === 'SUPPLIER') return runAsActor(actor, () => runUnscoped(() => next()));
     if (!authUser.distributorId) {
       return res.status(403).json({ error: NOT_LINKED_MESSAGE, code: 'NO_DISTRIBUTOR' });
     }
-    return runInScope({ distributorId: authUser.distributorId, userId: authUser.id, role: authUser.role }, () => next());
+    return runAsActor(actor, () =>
+      runInScope({ distributorId: authUser.distributorId!, userId: authUser.id, role: authUser.role }, () => next())
+    );
   } catch (err) {
     console.error('[Auth] Failed to authenticate request:', err);
     return res.status(500).json({ error: 'Authentication check failed' });

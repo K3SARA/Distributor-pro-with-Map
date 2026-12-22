@@ -1268,3 +1268,51 @@ export const ProfitControlService = {
   cashControl: (from: string, to: string) => api.get<CashControlData>('/cash-control', { params: { from, to } }).then(r => r.data),
   setCreditFreeze: (customerId: string, frozen: boolean, reason?: string) => api.post(`/customers/${customerId}/credit-freeze`, { frozen, reason }).then(r => r.data)
 };
+
+// ---- Activity history (audit trail)
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  distributorId: string | null;
+  userId: string | null;
+  userName: string | null;
+  role: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  label: string | null;
+  changes: any;
+  requestId: string | null;
+  route: string | null;
+  ip: string | null;
+}
+
+export interface AuditFilters {
+  from?: string;
+  to?: string;
+  userId?: string;
+  area?: string;
+  kind?: string;
+  q?: string;
+  branch?: string;
+}
+
+export const AuditService = {
+  list: (filters: AuditFilters, page = 1) =>
+    api.get<{ total: number; page: number; pageSize: number; entries: AuditEntry[]; users: { id: string; name: string }[]; areas: { id: string; label: string }[] }>(
+      '/audit', { params: { ...filters, page } }
+    ).then(r => r.data),
+  recordHistory: (entity: string, id: string) =>
+    api.get<AuditEntry[]>(`/audit/record/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`).then(r => r.data),
+  exportCsv: (filters: AuditFilters) =>
+    api.get('/audit/export', { params: filters, responseType: 'blob' }).then(r => {
+      const url = window.URL.createObjectURL(r.data as Blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `activity-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    })
+};

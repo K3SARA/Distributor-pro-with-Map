@@ -47,7 +47,8 @@ export const DIRECT_SCOPED = new Set<string>([
   'DistributorInventory',
   'DistributorPO',
   'StockDispatch',
-  'IncentiveScheme'
+  'IncentiveScheme',
+  'AuditLog'
 ]);
 
 /**
@@ -90,3 +91,42 @@ export const WHERE_OPERATIONS = new Set<string>([
   'deleteMany',
   'upsert'
 ]);
+
+// ========================================================
+// WHO IS ACTING, AND IN WHICH TRANSACTION (for the audit trail, server/audit.ts)
+// ========================================================
+
+/** The person (or shop link, or startup job) behind the current request. */
+export interface Actor {
+  userId: string | null;
+  username: string;
+  role: string;
+  distributorId: string | null;
+  requestId: string;
+  route?: string;
+  ip?: string;
+}
+
+const actorStorage = new AsyncLocalStorage<Actor>();
+
+/** Runs fn with every change it makes recorded as done by this actor. */
+export function runAsActor<T>(actor: Actor, fn: () => T): T {
+  return actorStorage.run(actor, fn);
+}
+
+/** The actor of the current request, or null for startup and background jobs. */
+export function currentActor(): Actor | null {
+  return actorStorage.getStore() ?? null;
+}
+
+const txStorage = new AsyncLocalStorage<unknown>();
+
+/** Set by the wrapped prisma.$transaction so audit rows are written in the same transaction. */
+export function runInTransaction<T>(tx: unknown, fn: () => T): T {
+  return txStorage.run(tx, fn);
+}
+
+/** The interactive transaction the current code runs in, if any. */
+export function currentTransaction<T = unknown>(): T | undefined {
+  return txStorage.getStore() as T | undefined;
+}

@@ -2,6 +2,7 @@ import type { Express, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { prisma } from './prisma';
+import { auditEvent } from './audit';
 import { currentDistributorId, runUnscoped } from './tenancy';
 import { verifyPassword, hashPassword } from './auth';
 import { wipeInTx, type Part } from './dataWipe';
@@ -263,6 +264,7 @@ export function registerBranchBackupRoutes(app: Express) {
       }
       const out = await runUnscoped(() => restoreBranch(dist, req.body?.file));
       console.log(`[Branch Restore] by ${req.authUser?.username || '?'} | branch ${dist} | file from ${out.exportedAt || '?'}`);
+      await auditEvent('BRANCH_RESTORED', { label: `Backup from ${out.exportedAt || 'unknown date'}`, distributorId: dist });
       res.json({ success: true, ...out });
     } catch (err: any) {
       if (err instanceof RestoreError) return res.status(err.status).json({ error: err.message });
@@ -282,6 +284,7 @@ export function registerBranchBackupRoutes(app: Express) {
       if (!dist) return res.status(403).json({ error: 'Head office downloads the full backup from the supplier portal.' });
       const snapshot = await runUnscoped(() => branchSnapshot(dist));
       console.log(`[Branch Backup] by ${req.authUser?.username || '?'} | branch ${dist}`);
+      await auditEvent('BACKUP_DOWNLOADED', { label: 'Branch backup', distributorId: dist });
       res.setHeader('Cache-Control', 'no-store');
       res.json(snapshot);
     } catch (err: any) {

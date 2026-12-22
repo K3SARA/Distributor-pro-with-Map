@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { auditEvent } from './audit';
 import { currentDistributorId, runUnscoped } from './tenancy';
 import { verifyPassword } from './auth';
 
@@ -256,6 +257,7 @@ export function registerDataWipeRoutes(app: Express) {
       }
       const removed = await runUnscoped(() => wipe(dist, parts));
       console.log(`[Data Wipe] by ${req.authUser?.username || '?'} (branch office) | branch ${dist} | ${[...parts].join(', ')}`);
+      await auditEvent('DATA_WIPED', { label: [...parts].join(', '), changes: { parts: [...parts], removed }, distributorId: dist });
       res.json({ success: true, parts: [...parts], removed });
     } catch (err: any) {
       console.error('[Data Wipe Error]', err);
@@ -275,6 +277,7 @@ export function registerDataWipeRoutes(app: Express) {
       }
       const removed = await wipe(dist, parts);
       console.log(`[Data Wipe] by ${req.authUser?.username || '?'} | branch ${dist || 'ALL'} | ${[...parts].join(', ')}`);
+      await auditEvent('DATA_WIPED', { label: `${dist ? 'One branch' : 'All branches'}: ${[...parts].join(', ')}`, changes: { parts: [...parts], removed }, distributorId: dist || null });
       res.json({ success: true, parts: [...parts], removed });
     } catch (err: any) {
       console.error('[Data Wipe Error]', err);

@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { CHILD_SCOPED, DIRECT_SCOPED, WHERE_OPERATIONS, currentDistributorId } from './tenancy';
+import { CHILD_SCOPED, DIRECT_SCOPED, WHERE_OPERATIONS, currentDistributorId, runInTransaction } from './tenancy';
+import { audited, setAuditClient } from './audit';
 
 /** The plain client: no distributor limits. Only for startup jobs and the auth lookup. */
 export const basePrisma = new PrismaClient({
@@ -47,17 +48,19 @@ function stampDistributor(model: string, data: any, distributorId: string) {
  * Typed as the plain client: the extension only rewrites query arguments, so results are the
  * same shape, and the existing Prisma.TransactionClient parameters keep working.
  */
-export const prisma = basePrisma.$extends({
-  name: 'distributor-scope',
+const extended = basePrisma.$extends({
+  name: 'distributor-scope-and-audit',
   query: {
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
+        // Every change is recorded in the audit trail (./audit.ts), after the distributor
+        // limits below have been applied to the arguments.
         const distributorId = currentDistributorId();
-        if (!distributorId || !model) return query(args);
+        if (!distributorId || !model) return audited(model, operation, args, query);
 
         const direct = DIRECT_SCOPED.has(model);
         const child = CHILD_SCOPED[model];
-        if (!direct && !child) return query(args);
+        if (!direct && !child) return audited(model, operation, args, query);
 
         const filter = direct ? { distributorId } : child(distributorId);
         const a: any = { ...(args as any) };
@@ -82,9 +85,30 @@ export const prisma = basePrisma.$extends({
             }
           }
         }
-        return query(a);
+        return audited(model, operation, a, query);
       }
     }
   }
+});
+
+/**
+ * The client the app uses. prisma.$transaction(async tx => ...) is wrapped so that code inside
+ * the callback is known to run in that transaction: audit entries are then written in it too,
+ * and roll back with it. (Only the callback form is used; the array form cannot be wrapped.)
+ */
+export const prisma = new Proxy(extended, {
+  get(target: any, prop, receiver) {
+    if (prop === '$transaction') {
+      return (arg: any, options?: any) => {
+        if (typeof arg !== 'function') {
+          throw new Error('Use prisma.$transaction(async tx => ...): the array form is not audited.');
+        }
+        return target.$transaction((tx: unknown) => runInTransaction(tx, () => arg(tx)), options);
+      };
+    }
+    const value = Reflect.get(target, prop, receiver);
+    return typeof value === 'function' ? value.bind(target) : value;
+  }
 }) as unknown as PrismaClient;
+setAuditClient(prisma);
 export type { PrismaClient };
