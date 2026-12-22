@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, ShieldCheck, AlertCircle, Eye, EyeOff, LogOut } from 'lucide-react';
 import { AuthService, saveAuthSession, toSessionUser } from '../services/api';
 import { User } from '../types';
+import { TwoFactorSetup } from '../components/TwoFactorSetup';
 
 interface FirstRunSetupProps {
   user: User;
@@ -10,13 +11,14 @@ interface FirstRunSetupProps {
 }
 
 /**
- * Shown after login while the account still has first-run steps: replacing a default
- * password, and (for admins) choosing the credit-override PIN. The server refuses every
- * other request until this is done.
+ * Shown after login while the account still has first-run steps: replacing a default or
+ * temporary password, (for admins) choosing the credit-override PIN, then (where required)
+ * turning on two-step sign-in. The server refuses every other request until this is done.
  */
 export const FirstRunSetup: React.FC<FirstRunSetupProps> = ({ user, onComplete, onLogout }) => {
   const needsPassword = Boolean(user.setup?.changePassword);
   const needsPin = Boolean(user.setup?.setPin);
+  const needsTwoFactor = Boolean(user.setup?.twoFactor);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -56,6 +58,46 @@ export const FirstRunSetup: React.FC<FirstRunSetupProps> = ({ user, onComplete, 
     }
   };
 
+  const page = (children: React.ReactNode) => (
+    <div
+      className="min-h-screen w-screen flex flex-col justify-center items-center p-4"
+      style={{ backgroundImage: 'linear-gradient(rgba(6, 44, 24, 0.9), rgba(3, 30, 16, 0.95))', backgroundColor: '#0E5530' }}
+    >
+      {children}
+    </div>
+  );
+
+  // Last step: two-step sign-in (after the password and PIN, which come first).
+  if (needsTwoFactor && !needsPassword && !needsPin) {
+    return page(
+      <div className="w-full max-w-[440px] bg-white rounded-2xl shadow-2xl p-7 sm:p-9 border-t-4 border-[#C59B27] space-y-5">
+        <div className="text-center space-y-1.5">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+            <ShieldCheck className="w-6 h-6 text-[#0E5530]" />
+          </div>
+          <h1 className="text-xl font-black tracking-tight text-slate-900">Protect your login</h1>
+          <p className="text-sm text-slate-500">
+            Signed in as <span className="font-bold text-slate-700">{user.username}</span>. Office logins need two-step sign-in. It takes about two minutes.
+          </p>
+        </div>
+        <TwoFactorSetup
+          username={user.username}
+          onDone={updated => {
+            saveAuthSession(updated);
+            onComplete(updated);
+          }}
+        />
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 py-1.5"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Log out
+        </button>
+      </div>
+    );
+  }
+
   const inputClass =
     'w-full bg-white border border-[#cfd4dc] rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-800 transition';
   const labelClass = 'text-xs font-bold text-slate-600 block mb-1';
@@ -80,9 +122,9 @@ export const FirstRunSetup: React.FC<FirstRunSetupProps> = ({ user, onComplete, 
           <p className="text-xs text-slate-500">
             Signed in as <span className="font-bold text-slate-700">{user.username}</span>.{' '}
             {needsPassword && needsPin
-              ? 'Replace the default password and set the credit-override PIN to continue.'
+              ? 'Replace your password and set the credit-override PIN to continue.'
               : needsPassword
-                ? 'Your account still uses a default password. Choose a new one to continue.'
+                ? 'Your password is a default or temporary one. Choose your own to continue.'
                 : 'Set the admin credit-override PIN to continue.'}
           </p>
         </div>

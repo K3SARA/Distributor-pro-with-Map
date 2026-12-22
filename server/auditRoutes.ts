@@ -17,7 +17,14 @@ export const AUDIT_AREAS: Record<string, { label: string; entities?: string[]; a
   expenses: { label: 'Expenses', entities: ['Expense'] },
   setup: { label: 'Settings, routes & vehicles', entities: ['AppSetting', 'Distributor', 'Route', 'Lorry'] },
   supply: { label: 'Suppliers & manufacturing', entities: ['Supplier', 'PurchaseOrder', 'PurchaseOrderItem', 'Recipe', 'RecipeItem', 'ProductionRun', 'ProductionRunItem'] },
-  signins: { label: 'Sign-ins', actions: ['LOGIN', 'LOGIN_FAILED', 'LOGIN_LOCKED'] },
+  signins: {
+    label: 'Sign-ins & security',
+    actions: [
+      'LOGIN', 'LOGIN_FAILED', 'LOGIN_LOCKED', 'LOGIN_2FA_FAILED', 'RECOVERY_CODE_USED',
+      'TWO_FACTOR_ENABLED', 'TWO_FACTOR_DISABLED', 'TWO_FACTOR_RESET', 'RECOVERY_CODES_RENEWED',
+      'PASSWORD_CHANGED', 'PASSWORD_RESET', 'SIGNED_OUT_EVERYWHERE', 'SECURITY_POLICY_CHANGED', 'SECURITY_RESET_BY_SCRIPT'
+    ]
+  },
   overrides: { label: 'Credit overrides', actions: ['CREDIT_OVERRIDE_APPROVED', 'CREDIT_OVERRIDE_REJECTED'] },
   data: { label: 'Backups & wipes', actions: ['BACKUP_DOWNLOADED', 'BACKUP_RESTORE_STARTED', 'BRANCH_RESTORED', 'DATA_WIPED'] }
 };

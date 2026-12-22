@@ -29,6 +29,17 @@ const EVENT: Record<string, string> = {
   LOGIN: 'signed in',
   LOGIN_FAILED: 'typed a wrong password for',
   LOGIN_LOCKED: 'was locked out (too many wrong passwords) for',
+  LOGIN_2FA_FAILED: 'typed a wrong two-step code for',
+  RECOVERY_CODE_USED: 'signed in with a backup code:',
+  TWO_FACTOR_ENABLED: 'turned on two-step sign-in for',
+  TWO_FACTOR_DISABLED: 'turned off two-step sign-in for',
+  TWO_FACTOR_RESET: 'reset two-step sign-in for',
+  RECOVERY_CODES_RENEWED: 'made new backup codes for',
+  PASSWORD_CHANGED: 'changed the password of',
+  PASSWORD_RESET: 'reset the password of',
+  SIGNED_OUT_EVERYWHERE: 'signed out everywhere:',
+  SECURITY_POLICY_CHANGED: 'changed the sign-in rules:',
+  SECURITY_RESET_BY_SCRIPT: 'reset a login from the server:',
   CREDIT_OVERRIDE_APPROVED: 'approved credit over the limit for',
   CREDIT_OVERRIDE_REJECTED: 'entered a wrong credit PIN for',
   BACKUP_DOWNLOADED: 'downloaded a backup',
@@ -335,6 +346,7 @@ const Badge: React.FC<{ entry: AuditEntry }> = ({ entry }) => {
   const a = entry.action;
   const [Icon, tone] =
     a.startsWith('LOGIN') ? [LogIn, a === 'LOGIN' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700']
+    : /TWO_FACTOR|PASSWORD|RECOVERY|SIGNED_OUT|SECURITY_/.test(a) ? [ShieldAlert, 'bg-violet-50 text-violet-700']
     : a.startsWith('CREDIT_OVERRIDE') ? [ShieldAlert, a.endsWith('APPROVED') ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700']
     : a.includes('BACKUP') || a.includes('RESTORE') || a === 'DATA_WIPED' ? [Database, a === 'DATA_WIPED' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700']
     : a.startsWith('CREATE') ? [Plus, 'bg-emerald-50 text-emerald-700']

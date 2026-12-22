@@ -21,6 +21,8 @@ import {
   OFFLINE_USER_STORAGE_KEY,
   AUTH_EXPIRED_EVENT,
   AUTH_SETUP_REQUIRED_EVENT,
+  AUTH_SESSION_UPDATED_EVENT,
+  setupIsPending,
   saveAuthSession
 } from './services/api';
 import { FirstRunSetup } from './pages/FirstRunSetup';
@@ -50,6 +52,7 @@ const BankController = lazy(() => import('./pages/BankController').then(m => ({ 
 const PreOrders = lazy(() => import('./pages/PreOrders').then(m => ({ default: m.PreOrders })));
 const ProfitControl = lazy(() => import('./pages/ProfitControl').then(m => ({ default: m.ProfitControl })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(m => ({ default: m.ActivityLog })));
+const LoginsSecurityPanel = lazy(() => import('./components/LoginsSecurityPanel').then(m => ({ default: m.LoginsSecurityPanel })));
 
 const PageLoading = () => (
   <div className="flex-1 flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
@@ -107,13 +110,23 @@ export const AppContent: React.FC = () => {
     return () => window.removeEventListener(AUTH_SETUP_REQUIRED_EVENT, onSetupRequired);
   }, []);
 
+  // A new token for this user (password changed, signed out elsewhere, two-step sign-in on).
+  useEffect(() => {
+    const onSession = (e: Event) => {
+      const user = (e as CustomEvent).detail as User | undefined;
+      if (user?.token) setCurrentUser(user);
+    };
+    window.addEventListener(AUTH_SESSION_UPDATED_EVENT, onSession);
+    return () => window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, onSession);
+  }, []);
+
   // 1. Unauthenticated: Render dedicated Login Page
   if (!currentUser) {
     return <Login onLoginSuccess={setCurrentUser} />;
   }
 
   // 1b. Signed in with a default password, or an admin with no credit-override PIN yet
-  if (currentUser.setup?.changePassword || currentUser.setup?.setPin) {
+  if (setupIsPending(currentUser.setup)) {
     return <FirstRunSetup user={currentUser} onComplete={setCurrentUser} onLogout={handleLogout} />;
   }
 
@@ -269,6 +282,8 @@ export const AppContent: React.FC = () => {
           {currentTab === 'settings' && <Settings />}
 
           {currentTab === 'activity' && currentUser.role === 'ADMIN' && <ActivityLog />}
+
+          {currentTab === 'logins-security' && currentUser.role === 'ADMIN' && <LoginsSecurityPanel canEditPolicy={false} />}
 
           {currentTab === 'bank-controller' && <BankController />}
           </Suspense>

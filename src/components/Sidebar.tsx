@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   LayoutDashboard,
   Boxes,
@@ -28,6 +28,8 @@ import {
 import { User } from '../types';
 import { BRAND } from '../config/brand';
 
+const AccountSecurityModal = lazy(() => import('./AccountSecurityModal').then(m => ({ default: m.AccountSecurityModal })));
+
 interface SidebarProps {
   currentTab: string;
   onTabChange: (tab: string) => void;
@@ -56,6 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentUser,
   onLogout
 }) => {
+  const [showAccountSecurity, setShowAccountSecurity] = useState(false);
   const sections: SidebarSection[] = [
     {
       title: 'Overview',
@@ -88,7 +91,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'distributor-performance', label: 'Branch Performance', icon: Award },
         { id: 'reports', label: 'Reports', icon: BarChart3 },
         // Who changed what: branch admins only.
-        ...(currentUser?.role === 'ADMIN' ? [{ id: 'activity', label: 'Activity history', icon: History }] : []),
+        ...(currentUser?.role === 'ADMIN'
+          ? [
+              { id: 'activity', label: 'Activity history', icon: History },
+              { id: 'logins-security', label: 'Logins & security', icon: ShieldCheck }
+            ]
+          : []),
         { id: 'settings', label: 'Settings', icon: SettingsIcon }
       ]
     }
@@ -221,7 +229,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Admin User Profile & Logout */}
         {onLogout && (
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowAccountSecurity(true)}
+              className="flex items-center gap-2 min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-slate-50 transition"
+              title="My sign-in & security"
+            >
               <div className="w-8 h-8 rounded-lg bg-[#0E5530] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
                 {(currentUser?.fullName || currentUser?.username || 'A').trim().charAt(0).toUpperCase()}
               </div>
@@ -230,10 +243,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {currentUser?.fullName || 'Administrator'}
                 </p>
                 <p className="text-xs text-slate-500 font-medium truncate">
-                  {currentUser?.role === 'ADMIN' ? 'Branch admin' : 'Branch office'}
+                  {currentUser?.role === 'ADMIN' ? 'Branch admin' : 'Branch office'} · Security
                 </p>
               </div>
-            </div>
+            </button>
             <button
               onClick={onLogout}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 transition shrink-0"
@@ -250,6 +263,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
+      {showAccountSecurity && (
+        <Suspense fallback={null}>
+          <AccountSecurityModal onClose={() => setShowAccountSecurity(false)} />
+        </Suspense>
+      )}
       {/* Desktop Persistent Sidebar (md and up) - Increased width from w-64 (256px) to w-[295px] */}
       <aside className="hidden md:flex w-[232px] xl:w-[272px] bg-white border-r border-slate-200/80 flex-col h-screen shrink-0 shadow-2xs">
         {sidebarContent}

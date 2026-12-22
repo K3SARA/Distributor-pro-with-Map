@@ -55,7 +55,12 @@ export function verifyPassword(plain: string, stored: string | null | undefined)
 // changing a password invalidates every token issued before it.
 // ========================================================
 
-const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days: reps may stay offline for days
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Reps may stay offline on the road for days, so their app stays signed in for 30 days.
+// Office and head-office logins (which can change money, stock and other users) expire after 7.
+const tokenTtlMs = (role?: string) => (role === 'REP' ? 30 : 7) * DAY_MS;
+/** The step between the password and the authenticator code is short-lived. */
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 const SECRET_KEY = 'authSecret';
 
@@ -141,24 +146,45 @@ interface TokenPayload {
   v: number;    // token format version
   sub: string;  // user id
   pv: string;   // password fingerprint
+  sv?: number;  // session version: raising User.sessionVersion signs the user out everywhere (missing = 0)
   exp: number;  // epoch ms
   sr: boolean;  // setup required: user signed in with a default password and must change it
+  p?: '2fa';    // purpose: set only on the short-lived token between the password and the code step
 }
 
-export function issueToken(user: { id: string; password: string }, opts: { setupRequired?: boolean } = {}): string {
-  const payload: TokenPayload = {
-    v: TOKEN_VERSION,
-    sub: user.id,
-    pv: passwordFingerprint(user.password),
-    exp: Date.now() + TOKEN_TTL_MS,
-    sr: Boolean(opts.setupRequired)
-  };
+type TokenUser = { id: string; password: string; role?: string; sessionVersion?: number | null };
+
+function encode(payload: TokenPayload): string {
   const body = b64url(Buffer.from(JSON.stringify(payload)));
   return `${body}.${sign(body)}`;
 }
 
-function readToken(token: string): TokenPayload | null {
-  const [body, sig] = token.split('.');
+export function issueToken(user: TokenUser, opts: { setupRequired?: boolean } = {}): string {
+  return encode({
+    v: TOKEN_VERSION,
+    sub: user.id,
+    pv: passwordFingerprint(user.password),
+    sv: user.sessionVersion ?? 0,
+    exp: Date.now() + tokenTtlMs(user.role),
+    sr: Boolean(opts.setupRequired)
+  });
+}
+
+/** After a correct password, when the account has two-step sign-in: proves step one for 5 minutes. */
+export function issueTwoFactorChallenge(user: TokenUser, opts: { setupRequired?: boolean } = {}): string {
+  return encode({
+    v: TOKEN_VERSION,
+    sub: user.id,
+    pv: passwordFingerprint(user.password),
+    sv: user.sessionVersion ?? 0,
+    exp: Date.now() + CHALLENGE_TTL_MS,
+    sr: Boolean(opts.setupRequired),
+    p: '2fa'
+  });
+}
+
+function decode(token: string): TokenPayload | null {
+  const [body, sig] = String(token || '').split('.');
   if (!body || !sig) return null;
   if (!safeEqual(Buffer.from(sig), Buffer.from(sign(body)))) return null;
   try {
@@ -169,6 +195,34 @@ function readToken(token: string): TokenPayload | null {
   } catch {
     return null;
   }
+}
+
+/** A sign-in token. A two-step challenge is never accepted as one. */
+function readToken(token: string): TokenPayload | null {
+  const payload = decode(token);
+  return payload && !payload.p ? payload : null;
+}
+
+/** True while the token still matches the user's password and session version. */
+function tokenMatchesUser(payload: TokenPayload, user: { password: string; sessionVersion?: number | null }): boolean {
+  return passwordFingerprint(user.password) === payload.pv && (payload.sv ?? 0) === (user.sessionVersion ?? 0);
+}
+
+/** Reads a two-step challenge; returns the user id and whether setup is required, or null. */
+export function readTwoFactorChallenge(
+  token: string,
+  user?: { password: string; sessionVersion?: number | null }
+): { userId: string; setupRequired: boolean } | null {
+  const payload = decode(token);
+  if (!payload || payload.p !== '2fa') return null;
+  if (user && !tokenMatchesUser(payload, user)) return null;
+  return { userId: payload.sub, setupRequired: Boolean(payload.sr) };
+}
+
+/** The user id inside a challenge, before the user is loaded (the id is checked again after). */
+export function challengeUserId(token: string): string | null {
+  const payload = decode(token);
+  return payload && payload.p === '2fa' ? payload.sub : null;
 }
 
 // ========================================================
@@ -215,13 +269,72 @@ export function setPinSetupCheck(fn: () => boolean): void {
 }
 
 export interface SetupState {
-  changePassword: boolean; // must replace a default password (not named "password": responses strip that key)
+  changePassword: boolean; // must replace a default or temporary password (not named "password": responses strip that key)
   setPin: boolean;         // must set the credit-override PIN (admins only)
+  twoFactor: boolean;      // must turn on two-step sign-in (an authenticator app)
 }
 
-export function setupStateFor(role: string, passwordChangeRequired: boolean): SetupState {
-  return { changePassword: passwordChangeRequired, setPin: role === 'ADMIN' && pinSetupPending() };
+// ========================================================
+// SECURITY POLICY (head office sets it; kept in AppSetting "securityPolicy")
+// ========================================================
+
+export interface SecurityPolicy {
+  /** Branch office logins (ADMIN, DISTRIBUTOR) must use an authenticator app. Head office always must; reps never. */
+  requireTwoFactorForOffices: boolean;
 }
+
+const POLICY_KEY = 'securityPolicy';
+const DEFAULT_POLICY: SecurityPolicy = { requireTwoFactorForOffices: true };
+let policy: SecurityPolicy = { ...DEFAULT_POLICY };
+
+/**
+ * Test and training servers only: TWO_FACTOR_ENFORCEMENT=off stops anyone being made to turn on
+ * two-step sign-in (accounts that have it still use it). Never set this on the live site.
+ */
+const enforcementOff = () => String(process.env.TWO_FACTOR_ENFORCEMENT || '').toLowerCase() === 'off';
+
+export async function loadSecurityPolicy(): Promise<void> {
+  const stored = await readStoredValue<Partial<SecurityPolicy>>(POLICY_KEY);
+  policy = { ...DEFAULT_POLICY, ...(stored && typeof stored === 'object' ? stored : {}) };
+  if (enforcementOff()) console.warn('[Auth] TWO_FACTOR_ENFORCEMENT=off: two-step sign-in is not required of anyone. Test servers only.');
+}
+
+export function getSecurityPolicy(): SecurityPolicy {
+  return { ...policy };
+}
+
+export async function saveSecurityPolicy(next: SecurityPolicy): Promise<void> {
+  const clean: SecurityPolicy = { requireTwoFactorForOffices: Boolean(next.requireTwoFactorForOffices) };
+  await writeStoredValue(POLICY_KEY, clean);
+  policy = clean;
+}
+
+/** Whether this role must use two-step sign-in. */
+export function twoFactorRequiredFor(role: string): boolean {
+  if (enforcementOff() || role === 'REP') return false;
+  if (role === 'SUPPLIER') return true;
+  return policy.requireTwoFactorForOffices;
+}
+
+export type SecurityUser = {
+  role: string;
+  mustChangePassword?: boolean | null;
+  totpSecret?: string | null;
+  totpEnabledAt?: Date | null;
+};
+
+export const hasTwoFactor = (user: { totpSecret?: string | null; totpEnabledAt?: Date | null }) =>
+  Boolean(user.totpSecret && user.totpEnabledAt);
+
+export function setupStateFor(user: SecurityUser, passwordChangeRequired: boolean): SetupState {
+  return {
+    changePassword: passwordChangeRequired || Boolean(user.mustChangePassword),
+    setPin: user.role === 'ADMIN' && pinSetupPending(),
+    twoFactor: twoFactorRequiredFor(user.role) && !hasTwoFactor(user)
+  };
+}
+
+export const setupPending = (s: SetupState) => s.changePassword || s.setPin || s.twoFactor;
 
 // ========================================================
 // LOGIN RATE LIMITING (in-memory, per username + IP)
@@ -274,9 +387,9 @@ declare global {
   }
 }
 
-const PUBLIC_API_PATHS = new Set(['/api/health', '/api/auth/login']);
+const PUBLIC_API_PATHS = new Set(['/api/health', '/api/auth/login', '/api/auth/login/2fa']);
 /** Reachable by signed-in users who still have first-run setup to finish. */
-const SETUP_ALLOWED_PATHS = new Set(['/api/auth/first-run']);
+const SETUP_ALLOWED_PATHS = new Set(['/api/auth/first-run', '/api/account/2fa/start', '/api/account/2fa/confirm']);
 
 /**
  * Rules checked in order; the first rule whose method and path prefix match decides
@@ -299,6 +412,12 @@ const ROLE_RULES: Array<{ prefix: string; methods?: string[]; except?: RegExp; r
   { prefix: '/api/users', roles: ['ADMIN', 'DISTRIBUTOR'] },
   // Activity history: branch admins (their branch) and head office (every branch).
   { prefix: '/api/audit', roles: ['ADMIN', 'SUPPLIER'] },
+  // Your own sign-in security (reps' phones have no authenticator step).
+  { prefix: '/api/account', roles: ['SUPPLIER', 'ADMIN', 'DISTRIBUTOR'] },
+  // Other people's logins: branch admins for their branch, head office for everyone.
+  // The policy (who must use two-step sign-in) is head office's decision.
+  { prefix: '/api/security/policy', methods: ['PUT'], roles: ['SUPPLIER'] },
+  { prefix: '/api/security', roles: ['ADMIN', 'SUPPLIER'] },
   { prefix: '/api/distributors', roles: ['SUPPLIER'] },
   { prefix: '/api/supplier-portal', roles: ['SUPPLIER'] },
   { prefix: '/api/supplier/', roles: ['SUPPLIER'] }
@@ -373,7 +492,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   try {
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user || user.status !== 'ACTIVE' || passwordFingerprint(user.password) !== payload.pv) {
+    if (!user || user.status !== 'ACTIVE' || !tokenMatchesUser(payload, user)) {
       return res.status(401).json({ error: 'Your session has expired. Please log in again.', code: 'AUTH_REQUIRED' });
     }
 
@@ -387,11 +506,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       lorryId: user.lorryId || null
     };
 
-    // First-run setup: until the user replaces a default password (and an admin sets the
-    // credit-override PIN), only the setup endpoint is reachable.
-    const setup = setupStateFor(authUser.role, payload.sr);
+    // First-run setup: until the user replaces a default or temporary password, an admin sets
+    // the credit-override PIN and (where required) two-step sign-in is on, only the setup
+    // endpoints are reachable.
+    const setup = setupStateFor(user, payload.sr);
     authUser.setup = setup;
-    if ((setup.changePassword || setup.setPin) && !SETUP_ALLOWED_PATHS.has(reqPath)) {
+    if (setupPending(setup) && !SETUP_ALLOWED_PATHS.has(reqPath)) {
       return res.status(403).json({
         error: 'Finish setting up your account before continuing.',
         code: 'SETUP_REQUIRED',

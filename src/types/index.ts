@@ -541,6 +541,39 @@ export interface SetupState {
   changePassword: boolean;
   /** Must choose the admin credit-override PIN (admins only). */
   setPin: boolean;
+  /** Must turn on two-step sign-in with an authenticator app (missing in sessions saved before it existed). */
+  twoFactor?: boolean;
+}
+
+export interface AccountSecurityInfo {
+  username: string;
+  role: string;
+  twoFactorEnabled: boolean;
+  twoFactorEnabledAt: string | null;
+  twoFactorRequired: boolean;
+  backupCodesLeft: number;
+  lastLoginAt: string | null;
+  sessionDays: number;
+  recentSignIns: { id: string; createdAt: string; action: string; ip: string | null; changes: string | null }[];
+}
+
+export interface SecurityPolicy {
+  requireTwoFactorForOffices: boolean;
+}
+
+export interface ManagedLogin {
+  id: string;
+  username: string;
+  fullName: string;
+  role: 'ADMIN' | 'REP' | 'SUPPLIER' | 'DISTRIBUTOR';
+  status: string;
+  distributorId: string | null;
+  distributor: { code: string; name: string } | null;
+  lastLoginAt: string | null;
+  mustChangePassword: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorRequired: boolean;
+  isMe: boolean;
 }
 
 export type ExpenseCategory =

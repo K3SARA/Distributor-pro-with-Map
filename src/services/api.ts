@@ -1,6 +1,9 @@
 import axios from 'axios';
 import {
   SetupState,
+  AccountSecurityInfo,
+  SecurityPolicy,
+  ManagedLogin,
   Product,
   Customer,
   Order,
@@ -127,13 +130,32 @@ export const AUTH_EXPIRED_EVENT = 'auth:expired';
  * first-run setup, so the app can show the setup screen.
  */
 export const AUTH_SETUP_REQUIRED_EVENT = 'auth:setup-required';
+/**
+ * Fired on window (CustomEvent, detail = the new session user) when the server issued a new
+ * token for this user (password changed, signed out elsewhere, two-step sign-in turned on).
+ */
+export const AUTH_SESSION_UPDATED_EVENT = 'auth:session-updated';
+
+export const setupIsPending = (setup?: SetupState | null) =>
+  Boolean(setup?.changePassword || setup?.setPin || setup?.twoFactor);
 
 /** Saves the signed-in session. The offline copy is kept only once setup is complete. */
 export function saveAuthSession(user: User): void {
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-  if (!user.setup?.changePassword && !user.setup?.setPin) {
+  if (!setupIsPending(user.setup)) {
     localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(user));
   }
+}
+
+/** Saves a new session from the server and tells the app (which keeps the user in state). */
+export function applySession(res: AuthSessionResponse): User {
+  return announceSession(toSessionUser(res));
+}
+
+export function announceSession(user: User): User {
+  saveAuthSession(user);
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(AUTH_SESSION_UPDATED_EVENT, { detail: user }));
+  return user;
 }
 
 // Attach the login token. The server derives the user, role and branch scope from it.
@@ -539,9 +561,50 @@ export function toSessionUser(res: AuthSessionResponse): User {
   return { ...res.user, token: res.token, setup: res.setup };
 }
 
+/** Password was right; the account uses two-step sign-in, so a code is needed next. */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challenge: string;
+}
+
+export const isTwoFactorChallenge = (r: AuthSessionResponse | TwoFactorChallenge): r is TwoFactorChallenge =>
+  (r as TwoFactorChallenge).twoFactorRequired === true;
+
+export interface TwoFactorStart {
+  secret: string;
+  otpauthUrl: string;
+  qr: string; // image (data: URL)
+}
+
+export const AccountService = {
+  getSecurity: () => api.get<AccountSecurityInfo>('/account/security').then(r => r.data),
+  startTwoFactor: () => api.post<TwoFactorStart>('/account/2fa/start').then(r => r.data),
+  confirmTwoFactor: (code: string) =>
+    api.post<AuthSessionResponse & { backupCodes: string[] }>('/account/2fa/confirm', { code }).then(r => r.data),
+  disableTwoFactor: (currentPassword: string, code: string) =>
+    api.post<AuthSessionResponse>('/account/2fa/disable', { currentPassword, code }).then(r => r.data),
+  renewBackupCodes: (code: string) =>
+    api.post<{ backupCodes: string[] }>('/account/recovery-codes', { code }).then(r => r.data),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post<AuthSessionResponse>('/account/password', { currentPassword, newPassword }).then(r => r.data),
+  signOutEverywhere: () => api.post<AuthSessionResponse>('/account/sign-out-everywhere').then(r => r.data)
+};
+
+export const SecurityService = {
+  getLogins: () => api.get<{ policy: SecurityPolicy; logins: ManagedLogin[] }>('/security/logins').then(r => r.data),
+  resetPassword: (id: string) =>
+    api.post<{ temporaryPassword: string; username: string }>(`/security/logins/${id}/reset-password`).then(r => r.data),
+  resetTwoFactor: (id: string) => api.post(`/security/logins/${id}/reset-2fa`).then(r => r.data),
+  signOut: (id: string) => api.post(`/security/logins/${id}/sign-out`).then(r => r.data),
+  savePolicy: (policy: SecurityPolicy) => api.put<SecurityPolicy>('/security/policy', policy).then(r => r.data)
+};
+
 export const AuthService = {
   login: (credentials: { username: string; password: string }) =>
-    api.post<AuthSessionResponse>('/auth/login', credentials).then(r => r.data),
+    api.post<AuthSessionResponse | TwoFactorChallenge>('/auth/login', credentials).then(r => r.data),
+  /** Step two of sign-in: the code from the authenticator app, or a backup code. */
+  loginTwoFactor: (challenge: string, code: string) =>
+    api.post<AuthSessionResponse>('/auth/login/2fa', { challenge, code }).then(r => r.data),
   /** First-run setup: replace a default password and/or set the admin credit-override PIN. */
   completeFirstRun: (data: { currentPassword?: string; newPassword?: string; newPin?: string }) =>
     api.post<AuthSessionResponse>('/auth/first-run', data).then(r => r.data),

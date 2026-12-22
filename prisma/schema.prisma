@@ -633,6 +633,14 @@ model User {
   distributor      Distributor? @relation(fields: [distributorId], references: [id])
   repOrders        Order[]   @relation("RepOrders")
   status           String   @default("ACTIVE") // "ACTIVE" | "INACTIVE"
+  // Sign-in security (server/accountSecurity.ts). Two-step sign-in is on when both totp fields are set.
+  totpSecret         String? // authenticator app key (base32); never sent to clients
+  totpEnabledAt      DateTime?
+  totpLastStep       Int? // last code time-step used: a code cannot be used twice
+  recoveryCodes      String? // JSON list of hashed one-time recovery codes
+  sessionVersion     Int      @default(0) // raised to sign the user out on every device
+  mustChangePassword Boolean  @default(false) // a password set by someone else is temporary
+  lastLoginAt        DateTime?
   monthlyTarget    Float    @default(0.0) // Monthly revenue target amount
   dailyTarget      Float    @default(0.0) // Daily revenue target amount
   targetNewClients Int      @default(0)   // Monthly new shops onboarding target

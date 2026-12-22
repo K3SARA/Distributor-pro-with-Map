@@ -43,8 +43,12 @@ import {
   setPinSetupCheck,
   setupStateFor,
   needsDistributor,
-  NOT_LINKED_MESSAGE
+  NOT_LINKED_MESSAGE,
+  hasTwoFactor,
+  issueTwoFactorChallenge,
+  loadSecurityPolicy
 } from './auth';
+import { registerAccountSecurityRoutes } from './accountSecurity';
 
 const app = express();
 const PORT = process.env.PORT || 4812;
@@ -77,7 +81,9 @@ app.use(express.urlencoded({ limit: '2mb', extended: true }));
 app.use(hideInternalErrors);
 
 // Never send password fields (hashes included) in any JSON response.
-app.set('json replacer', (key: string, value: unknown) => (key === 'password' ? undefined : value));
+// The same for the authenticator key and backup codes of two-step sign-in.
+const NEVER_SENT = new Set(['password', 'totpSecret', 'recoveryCodes', 'totpLastStep']);
+app.set('json replacer', (key: string, value: unknown) => (NEVER_SENT.has(key) ? undefined : value));
 
 // Request logging in dev
 app.use((req, _res, next) => {
@@ -498,6 +504,14 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
     // A shipped default password (or one equal to the username) must be replaced before anything else.
     const passwordChangeRequired = isDefaultPassword(cleanPassword, user.username);
+
+    // Two-step sign-in: the password was right; now the code from the authenticator app
+    // (POST /api/auth/login/2fa, see accountSecurity.ts). Nothing usable is issued yet.
+    if (hasTwoFactor(user)) {
+      return res.json({ twoFactorRequired: true, challenge: issueTwoFactorChallenge(user, { setupRequired: passwordChangeRequired }) });
+    }
+
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     void auditEvent('LOGIN', { entity: 'User', entityId: user.id, label: user.username }, { userId: user.id, username: user.username, role: user.role, distributorId: user.distributorId ?? null, requestId: crypto.randomUUID(), route: 'POST /api/auth/login', ip: clientIp(req) });
     return res.json(sessionResponse(user, passwordChangeRequired));
   } catch (err: any) {
@@ -512,8 +526,8 @@ const SESSION_USER_INCLUDE = { lorry: { include: { route: true } }, supplier: tr
 function sessionResponse(user: any, passwordChangeRequired: boolean) {
   return {
     token: issueToken(user, { setupRequired: passwordChangeRequired }),
-    // What the user must still do before using the app: { changePassword, setPin }
-    setup: setupStateFor(user.role, passwordChangeRequired),
+    // What the user must still do before using the app: { changePassword, setPin, twoFactor }
+    setup: setupStateFor(user, passwordChangeRequired),
     user: {
       id: user.id,
       username: user.username,
@@ -550,12 +564,15 @@ function sessionResponse(user: any, passwordChangeRequired: boolean) {
   };
 }
 
+// Two-step sign-in, passwords, sessions and other logins: see server/accountSecurity.ts.
+registerAccountSecurityRoutes(app, { sessionResponse, sessionUserInclude: SESSION_USER_INCLUDE });
+
 // First-run setup: replace a default password and, for admins, choose the credit-override PIN.
 // Reachable while every other route answers SETUP_REQUIRED.
 app.post('/api/auth/first-run', async (req: Request, res: Response) => {
   try {
     const authUser = req.authUser!;
-    const setup = authUser.setup || { changePassword: false, setPin: false };
+    const setup = authUser.setup || { changePassword: false, setPin: false, twoFactor: false };
     const { currentPassword, newPassword, newPin } = req.body || {};
 
     const user = await prisma.user.findUnique({ where: { id: authUser.id } });
@@ -585,7 +602,8 @@ app.post('/api/auth/first-run', async (req: Request, res: Response) => {
     }
     const updated = await prisma.user.update({
       where: { id: user.id },
-      data: passwordToStore ? { password: passwordToStore } : {},
+      // A new password signs out every other device too.
+      data: passwordToStore ? { password: passwordToStore, mustChangePassword: false, sessionVersion: { increment: 1 } } : {},
       include: SESSION_USER_INCLUDE
     });
 
@@ -692,6 +710,8 @@ app.post('/api/users', async (req: Request, res: Response) => {
       data: {
         username: String(username).trim(),
         password: hashPassword(String(password).trim()),
+        // Someone else chose it: the new user replaces it at first sign-in.
+        mustChangePassword: true,
         fullName: String(fullName).trim(),
         role: validRole,
         phone: phone ? String(phone).trim() : null,
@@ -754,6 +774,9 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
       const problem = validateNewPassword(String(password).trim(), target.username);
       if (problem) return res.status(400).json({ error: problem, field: 'password' });
       data.password = hashPassword(String(password).trim());
+      // A password set for someone else is temporary, and their other sessions end.
+      if (target.id !== req.authUser?.id) data.mustChangePassword = true;
+      data.sessionVersion = { increment: 1 };
     }
     if (fullName) data.fullName = String(fullName).trim();
     if (role && !isBranchAdmin) {
@@ -11553,6 +11576,7 @@ app.post('/api/distributors', async (req: Request, res: Response) => {
           data: {
             username: String(adminUsername).trim(),
             password: hashPassword(String(adminPassword).trim()),
+            mustChangePassword: true,
             fullName: `${distributor.name} Admin`,
             role: 'DISTRIBUTOR',
             phone: distributor.phone,
@@ -11643,7 +11667,7 @@ app.put('/api/distributors/:id', async (req: Request, res: Response) => {
           where: { id: existingBranchUser.id },
           data: {
             ...(cleanUsername ? { username: cleanUsername } : {}),
-            ...(cleanPassword ? { password: hashPassword(cleanPassword) } : {}),
+            ...(cleanPassword ? { password: hashPassword(cleanPassword), mustChangePassword: true, sessionVersion: { increment: 1 } } : {}),
             ...(phone !== undefined ? { phone: String(phone).trim() } : {})
           }
         });
@@ -11653,6 +11677,7 @@ app.put('/api/distributors/:id', async (req: Request, res: Response) => {
         data: {
           username: cleanUsername,
           password: hashPassword(cleanPassword),
+          mustChangePassword: true,
           fullName: `${updated.name} Admin`,
           role: 'DISTRIBUTOR',
           phone: updated.phone,
@@ -12362,6 +12387,7 @@ async function pruneOldGpsHistory() {
 
 async function startServer() {
   await initAuthSecret();
+  await loadSecurityPolicy();
   await ensureNumberingTable();
   await loadSettings(s => rebrandLegacyCompanyDetails(migrateLegacyPin(s)));
   await rebrandSeededSupplier();

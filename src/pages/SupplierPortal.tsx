@@ -34,7 +34,8 @@ import {
   Boxes,
   Factory,
   Cloud,
-  History
+  History,
+  ShieldCheck
 } from 'lucide-react';
 import { EnterpriseSupplierService, SupplierPortalDashboardData, ProductService, DistributorService, SalesMethodService } from '../services/api';
 import { User, Supplier, Distributor, DistributorMetrics, DistributorPO, SalesMethod } from '../types';
@@ -55,6 +56,8 @@ const MapView = lazy(() => import('./MapView').then(m => ({ default: m.MapView }
 const ChatAssistant = lazy(() => import('../components/ChatAssistant').then(m => ({ default: m.ChatAssistant })));
 const NetworkAnalytics = lazy(() => import('../components/NetworkAnalytics').then(m => ({ default: m.NetworkAnalytics })));
 const ActivityLog = lazy(() => import('./ActivityLog').then(m => ({ default: m.ActivityLog })));
+const LoginsSecurityPanel = lazy(() => import('../components/LoginsSecurityPanel').then(m => ({ default: m.LoginsSecurityPanel })));
+const AccountSecurityModal = lazy(() => import('../components/AccountSecurityModal').then(m => ({ default: m.AccountSecurityModal })));
 
 interface SupplierPortalProps {
   user: User;
@@ -65,7 +68,8 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
   const { formatMoney } = useCurrency();
   const [data, setData] = useState<SupplierPortalDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP' | 'ACTIVITY'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DISTRIBUTORS' | 'DISTRIBUTOR_POS' | 'FLEET' | 'PRODUCTS' | 'DISPATCHES' | 'PERFORMANCE' | 'WAREHOUSE' | 'MANUFACTURING' | 'SUPPLIERS' | 'BACKUP' | 'ACTIVITY' | 'SECURITY'>('OVERVIEW');
+  const [showAccountSecurity, setShowAccountSecurity] = useState(false);
   const [performanceSubView, setPerformanceSubView] = useState<'LEADERBOARD' | 'FLEET_ANALYTICS'>('LEADERBOARD');
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(user.supplierId || '');
@@ -463,10 +467,18 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
 
           <div className="h-4 w-px bg-white/20 mx-1 hidden sm:block" />
 
-          <div className="hidden md:flex flex-col text-right">
-            <span className="text-sm font-bold text-white">{user.fullName}</span>
-            <span className="text-xs text-[#F1DFA6]">Head office</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAccountSecurity(true)}
+            className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-white/10 transition cursor-pointer text-right"
+            title="My sign-in & security"
+          >
+            <span className="hidden md:flex flex-col">
+              <span className="text-sm font-bold text-white">{user.fullName}</span>
+              <span className="text-xs text-[#F1DFA6]">Head office · Security</span>
+            </span>
+            <ShieldCheck className="w-4 h-4 text-[#F1DFA6] md:hidden" />
+          </button>
 
           <button
             type="button"
@@ -511,7 +523,8 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
               { id: 'MANUFACTURING', label: 'Manufacturing', Icon: Factory },
               { id: 'SUPPLIERS', label: 'Suppliers & Goods In', Icon: Truck },
               { id: 'BACKUP', label: 'Backup', Icon: Cloud },
-              { id: 'ACTIVITY', label: 'Activity', Icon: History }
+              { id: 'ACTIVITY', label: 'Activity', Icon: History },
+              { id: 'SECURITY', label: 'Logins & security', Icon: ShieldCheck }
             ]
           }
         ];
@@ -1494,6 +1507,16 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({ user, onLogout }
         {activeTab === 'ACTIVITY' && (
           <Suspense fallback={<div className="text-sm text-slate-500">Loading…</div>}>
             <ActivityLog branches={distributors.map(d => ({ id: d.id, name: d.name }))} />
+          </Suspense>
+        )}
+        {activeTab === 'SECURITY' && (
+          <Suspense fallback={<div className="text-sm text-slate-500">Loading…</div>}>
+            <LoginsSecurityPanel canEditPolicy />
+          </Suspense>
+        )}
+        {showAccountSecurity && (
+          <Suspense fallback={null}>
+            <AccountSecurityModal onClose={() => setShowAccountSecurity(false)} />
           </Suspense>
         )}
       </main>

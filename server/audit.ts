@@ -22,7 +22,10 @@ const NOT_AUDITED = new Set(['AuditLog', 'LorryLocationHistory', 'CustomerVisit'
 const WRITES = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany']);
 
 /** Never stored in the log, only that they changed. */
-const SECRET_FIELD = /password|passcode|secret|token|hash|^pin$/i;
+const SECRET_FIELD = /password|passcode|secret|token|hash|recovery|^pin$/i;
+
+/** Bookkeeping that changes on every sign-in: not worth a line in the history. */
+const IGNORED_FIELDS = new Set(['updatedAt', 'lastLoginAt', 'totpLastStep']);
 
 const MAX_TEXT = 500;
 const MAX_LIST = 100;
@@ -70,7 +73,7 @@ function parseJson(v: unknown): Record<string, unknown> | null {
 function diff(before: Record<string, any>, after: Record<string, any>): Record<string, [unknown, unknown]> {
   const out: Record<string, [unknown, unknown]> = {};
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (k === 'updatedAt') continue;
+    if (IGNORED_FIELDS.has(k)) continue;
     const b = before[k];
     const a = after[k];
     if (!(k in after)) continue; // not returned (select): unknown, not changed

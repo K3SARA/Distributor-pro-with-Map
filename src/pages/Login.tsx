@@ -10,7 +10,9 @@ import {
   CheckCircle2,
   RefreshCw,
   Wifi,
-  WifiOff
+  WifiOff,
+  Smartphone,
+  ArrowLeft
 } from 'lucide-react';
 import {
   AuthService,
@@ -22,7 +24,8 @@ import {
   AUTH_STORAGE_KEY,
   OFFLINE_USER_STORAGE_KEY,
   saveAuthSession,
-  toSessionUser
+  toSessionUser,
+  isTwoFactorChallenge
 } from '../services/api';
 import { User } from '../types';
 import { BRAND } from '../config/brand';
@@ -38,6 +41,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Two-step sign-in: set after a correct password, for accounts with an authenticator app.
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [useBackupCode, setUseBackupCode] = useState(false);
 
   // Server Settings Modal State
   const [showServerModal, setShowServerModal] = useState(false);
@@ -92,6 +99,12 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         password: password.trim()
       });
 
+      if (isTwoFactorChallenge(response)) {
+        setChallenge(response.challenge);
+        setCode('');
+        setUseBackupCode(false);
+        return;
+      }
       const user = toSessionUser(response);
       saveAuthSession(user);
       onLoginSuccess(user);
@@ -118,6 +131,31 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           err.response?.data?.error || 'Invalid credentials. Please verify username and password.'
         );
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challenge) return;
+    const clean = useBackupCode ? code.trim() : code.replace(/\D/g, '');
+    if (!useBackupCode && clean.length !== 6) return setErrorMessage('Type the 6-digit code from the app.');
+    if (useBackupCode && clean.replace(/[^a-z0-9]/gi, '').length < 10) return setErrorMessage('Type the whole backup code, for example abcd-efgh-jk.');
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const response = await AuthService.loginTwoFactor(challenge, clean);
+      const user = toSessionUser(response);
+      saveAuthSession(user);
+      onLoginSuccess(user);
+    } catch (err: any) {
+      if (err.response?.data?.code === 'CHALLENGE_EXPIRED') {
+        setChallenge(null);
+        setPassword('');
+      }
+      setCode('');
+      setErrorMessage(err.response?.data?.error || 'Could not check the code. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -165,6 +203,59 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           </div>
         )}
 
+        {challenge ? (
+          <form onSubmit={handleCodeSubmit} className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5 text-[#0E5530]" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">Two-step sign-in</p>
+                <p className="text-sm text-slate-500">
+                  {useBackupCode
+                    ? 'Type one of the backup codes you saved. Each code works once.'
+                    : `Open your authenticator app and type the 6-digit code for ${BRAND.name}.`}
+                </p>
+              </div>
+            </div>
+            <input
+              key={useBackupCode ? 'backup' : 'app'}
+              autoFocus
+              inputMode={useBackupCode ? 'text' : 'numeric'}
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              value={code}
+              onChange={e => setCode(useBackupCode ? e.target.value.slice(0, 20) : e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder={useBackupCode ? 'abcd-efgh-jk' : '000000'}
+              aria-label={useBackupCode ? 'Backup code' : '6-digit code'}
+              className="w-full bg-white border border-[#cfd4dc] rounded-lg px-3 py-3 text-xl text-center font-mono tracking-[0.3em] text-slate-900 focus:outline-none focus:border-slate-800"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#0E5530] hover:bg-[#0A4225] text-white font-bold text-sm py-2.5 rounded-xl transition disabled:opacity-50 shadow-md border border-[#C59B27]/40"
+            >
+              {loading ? 'Checking…' : 'Sign in'}
+            </button>
+            <div className="flex items-center justify-between text-sm">
+              <button
+                type="button"
+                onClick={() => { setChallenge(null); setPassword(''); setErrorMessage(null); }}
+                className="flex items-center gap-1 text-slate-500 hover:text-slate-800 font-semibold"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back
+              </button>
+              <button
+                type="button"
+                onClick={() => { setUseBackupCode(b => !b); setCode(''); setErrorMessage(null); }}
+                className="text-blue-700 hover:text-blue-900 font-semibold underline"
+              >
+                {useBackupCode ? 'Use the app code' : 'Lost your phone? Use a backup code'}
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">No phone and no backup codes? Ask your branch admin or head office to reset two-step sign-in for you.</p>
+          </form>
+        ) : (
         <form onSubmit={handleLoginSubmit} className="space-y-4">
           {/* Username */}
           <div className="relative">
@@ -279,6 +370,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           </div>
 
         </form>
+        )}
       </div>
 
       {/* Business Details in bottom bar */}
